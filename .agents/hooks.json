@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "postToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "command": "npm run lint --if-present",
+        "blocking": false
+      }
+    ]
+  }
+}
