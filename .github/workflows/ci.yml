@@ -6,10 +6,18 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-ci:
     name: Backend Lint & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     defaults:
       run:

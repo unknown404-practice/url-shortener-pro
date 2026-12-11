@@ -3,21 +3,31 @@ import { connectMongo, disconnectMongo } from "./config/mongo.config.js";
 import app from "./app.js";
 
 let server;
+let isShuttingDown = false;
 
 async function startServer() {
   await connectMongo();
 
   server = app.listen(env.PORT, () => {
-    console.log(`Server listening on ${env.APP_URL} (env: ${env.NODE_ENV})`);
+    console.log(`Server listening on port ${env.PORT} (${env.APP_URL}, env: ${env.NODE_ENV})`);
   });
 }
 
 async function shutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
   console.log(`Received ${signal}. Shutting down gracefully...`);
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
+  try {
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    await disconnectMongo();
+  } catch (error) {
+    console.error("Error during shutdown:", error);
+    process.exit(1);
   }
-  await disconnectMongo();
   process.exit(0);
 }
 
