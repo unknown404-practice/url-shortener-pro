@@ -7,7 +7,9 @@ import { AppError, BadRequestError, ConflictError } from "../utils/appError.js";
 export function errorHandler(err, _req, res, _next) {
   let normalizedError = err;
 
-  if (err?.code === 11000) {
+  if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && err?.status === 400)) {
+    normalizedError = new BadRequestError("Invalid JSON payload");
+  } else if (err?.code === 11000) {
     const duplicateField = Object.keys(err.keyPattern || {})[0] || "resource";
     normalizedError = new ConflictError(`Duplicate value for ${duplicateField}`);
   } else if (err?.name === "ValidationError") {

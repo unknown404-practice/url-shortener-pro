@@ -259,4 +259,22 @@ describe("Auth API", () => {
       vi.resetModules();
     }
   });
+
+  it("rejects passwords exceeding 72 characters on register (400) and login (401)", async () => {
+    const longPassword = "a".repeat(73);
+
+    const regRes = await request(app).post("/api/auth/register").send({
+      name: "Long Pass",
+      email: "longpass@example.com",
+      password: longPassword,
+    });
+    expect(regRes.status).toBe(400);
+
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: "longpass@example.com",
+      password: longPassword,
+    });
+    expect(loginRes.status).toBe(401);
+    expect(loginRes.body).toEqual({ success: false, message: "Invalid credentials" });
+  });
 });

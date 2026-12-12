@@ -149,4 +149,36 @@ describe("ShortUrl API", () => {
       message: "Route not found",
     });
   });
+
+  it("POST /api/create rejects dangerous protocols, invalid URLs, and self-domain loops", async () => {
+    const payloads = [
+      { url: "javascript:alert(1)" },
+      { url: "data:text/html,<script>alert(1)</script>" },
+      { url: "file:///etc/passwd" },
+      { url: "not-a-valid-url" },
+      { url: "http://localhost:3000/abc1234" },
+    ];
+
+    for (const body of payloads) {
+      const res = await request(app).post("/api/create").send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  it("returns 400 on malformed JSON and sets hardened security headers", async () => {
+    const res = await request(app)
+      .post("/api/create")
+      .set("Content-Type", "application/json")
+      .send("{bad json");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      success: false,
+      message: "Invalid JSON payload",
+    });
+    expect(res.headers["x-powered-by"]).toBeUndefined();
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["x-frame-options"]).toBe("DENY");
+  });
 });

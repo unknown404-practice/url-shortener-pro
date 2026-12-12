@@ -1,18 +1,28 @@
 import { findActiveAndIncrementClicks, saveShortUrl } from "../dao/shortUrl.dao.js";
-import { BadRequestError, NotFoundError } from "../utils/appError.js";
+import { NotFoundError } from "../utils/appError.js";
 import { generateNanoId } from "../utils/generateNanoId.js";
+import { validateTargetUrl } from "../utils/urlValidator.js";
+
+const MAX_NANOID_RETRIES = 3;
 
 export async function createShortUrlWithoutUser(url, expiresAt = null) {
-  if (!url || typeof url !== "string" || !url.trim()) {
-    throw new BadRequestError("URL is required");
-  }
+  const fullUrl = validateTargetUrl(url);
 
-  const shortUrl = generateNanoId(7);
-  return saveShortUrl({
-    fullUrl: url.trim(),
-    shortUrl,
-    expiresAt,
-  });
+  for (let attempt = 1; attempt <= MAX_NANOID_RETRIES; attempt++) {
+    const shortUrl = generateNanoId(7);
+    try {
+      return await saveShortUrl({
+        fullUrl,
+        shortUrl,
+        expiresAt,
+      });
+    } catch (err) {
+      if (err?.code === 11000 && attempt < MAX_NANOID_RETRIES) {
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
 export async function resolveShortUrl(shortUrl) {
