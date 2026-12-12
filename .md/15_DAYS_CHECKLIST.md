@@ -18,7 +18,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: `npm test` passes: link creation (`201`), `302` redirect, click increment, and `404` on unknown slug
   - Commit: `feat(day-2): implement ShortUrl model, layered DAO/service, create and redirect endpoints`
 
-- [ ] **Day 3 (Dec 13) — Stateless JWT Cookie Authentication**
+- [x] **Day 3 (Dec 13) — Stateless JWT Cookie Authentication**
   - Deliverables: `User` model (bcrypt + Gravatar default), `user.dao.js`, `jwt.js`, `cookie.config.js`, `auth.service.js`, `auth.controller.js`, `POST /api/auth/register`, `POST /api/auth/login` (generic `"Invalid credentials"`), `POST /api/auth/logout`, `GET /api/auth/me`
   - Verification Gate: `npm test` confirms `httpOnly` cookie set on register/login, cleared on logout, and email enumeration blocked
   - Commit: `feat(day-3): add stateless JWT cookie authentication endpoints and tests`

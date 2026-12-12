@@ -12,11 +12,13 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "ioredis": "^5.4.2",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.9.5",
     "nanoid": "^5.0.9",
     "zod": "^3.24.1"

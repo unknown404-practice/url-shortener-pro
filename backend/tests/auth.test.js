@@ -1,0 +1,217 @@
+import crypto from "crypto";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import request from "supertest";
+
+let app;
+let connectMongo;
+let disconnectMongo;
+let User;
+let signToken;
+
+beforeAll(async () => {
+  process.env.NODE_ENV = "test";
+  process.env.MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/url_shortener_test";
+  process.env.JWT_SECRET = process.env.JWT_SECRET || "test_secret_key_16_chars_min";
+
+  const mongoMod = await import("../src/config/mongo.config.js");
+  connectMongo = mongoMod.connectMongo;
+  disconnectMongo = mongoMod.disconnectMongo;
+  await connectMongo();
+
+  const userMod = await import("../src/models/user.model.js");
+  User = userMod.User;
+
+  const jwtMod = await import("../src/utils/jwt.js");
+  signToken = jwtMod.signToken;
+
+  const appMod = await import("../src/app.js");
+  app = appMod.default;
+});
+
+beforeEach(async () => {
+  await User.deleteMany({});
+});
+
+afterAll(async () => {
+  if (User) {
+    await User.deleteMany({});
+  }
+  if (disconnectMongo) {
+    await disconnectMongo();
+  }
+});
+
+describe("Auth API", () => {
+  it("POST /api/auth/register creates user, hashes password, sets Gravatar and httpOnly cookie", async () => {
+    const res = await request(app).post("/api/auth/register").send({
+      name: "Alice Doe",
+      email: "Alice@Example.com",
+      password: "password123",
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.user).toBeDefined();
+    expect(res.body.user.name).toBe("Alice Doe");
+    expect(res.body.user.email).toBe("alice@example.com");
+    expect(res.body.user.password).toBeUndefined();
+
+    const expectedHash = crypto.createHash("md5").update("alice@example.com").digest("hex");
+    expect(res.body.user.avatar).toBe(`https://www.gravatar.com/avatar/${expectedHash}?d=mp`);
+
+    const setCookie = res.headers["set-cookie"]?.[0] || "";
+    expect(setCookie).toContain("accessToken=");
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("SameSite=Lax");
+
+    const dbUser = await User.findOne({ email: "alice@example.com" }).select("+password");
+    expect(dbUser).not.toBeNull();
+    expect(dbUser.password).not.toBe("password123");
+    expect(dbUser.password.startsWith("$2")).toBe(true);
+  });
+
+  it("POST /api/auth/register returns 409 for duplicate email (case-insensitive)", async () => {
+    await request(app).post("/api/auth/register").send({
+      name: "Alice",
+      email: "alice@example.com",
+      password: "password123",
+    });
+
+    const dupRes = await request(app).post("/api/auth/register").send({
+      name: "Alice 2",
+      email: "  ALICE@example.com ",
+      password: "password123",
+    });
+
+    expect(dupRes.status).toBe(409);
+    expect(dupRes.body.success).toBe(false);
+  });
+
+  it("POST /api/auth/register returns 400 on invalid input", async () => {
+    const missingName = await request(app).post("/api/auth/register").send({
+      email: "a@b.com",
+      password: "password123",
+    });
+    expect(missingName.status).toBe(400);
+
+    const badEmail = await request(app).post("/api/auth/register").send({
+      name: "Alice",
+      email: "not-an-email",
+      password: "password123",
+    });
+    expect(badEmail.status).toBe(400);
+
+    const shortPw = await request(app).post("/api/auth/register").send({
+      name: "Alice",
+      email: "alice@example.com",
+      password: "123",
+    });
+    expect(shortPw.status).toBe(400);
+  });
+
+  it("POST /api/auth/login sets httpOnly cookie on valid credentials (case-insensitive email)", async () => {
+    await request(app).post("/api/auth/register").send({
+      name: "Bob",
+      email: "bob@example.com",
+      password: "secretPassword",
+    });
+
+    const res = await request(app).post("/api/auth/login").send({
+      email: "BOB@example.com",
+      password: "secretPassword",
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.email).toBe("bob@example.com");
+    expect(res.body.user.password).toBeUndefined();
+
+    const setCookie = res.headers["set-cookie"]?.[0] || "";
+    expect(setCookie).toContain("accessToken=");
+    expect(setCookie).toContain("HttpOnly");
+  });
+
+  it("POST /api/auth/login blocks email enumeration with identical generic 401 message", async () => {
+    await request(app).post("/api/auth/register").send({
+      name: "Carol",
+      email: "carol@example.com",
+      password: "correctPassword",
+    });
+
+    const missingUserRes = await request(app).post("/api/auth/login").send({
+      email: "nobody@example.com",
+      password: "anyPassword",
+    });
+
+    const wrongPwRes = await request(app).post("/api/auth/login").send({
+      email: "carol@example.com",
+      password: "wrongPassword",
+    });
+
+    const emptyBodyRes = await request(app).post("/api/auth/login").send({});
+
+    expect(missingUserRes.status).toBe(401);
+    expect(wrongPwRes.status).toBe(401);
+    expect(emptyBodyRes.status).toBe(401);
+
+    expect(missingUserRes.body).toEqual({ success: false, message: "Invalid credentials" });
+    expect(wrongPwRes.body).toEqual({ success: false, message: "Invalid credentials" });
+    expect(emptyBodyRes.body).toEqual({ success: false, message: "Invalid credentials" });
+  });
+
+  it("GET /api/auth/me returns current user when authenticated and 401 when unauthenticated", async () => {
+    const unauthRes = await request(app).get("/api/auth/me");
+    expect(unauthRes.status).toBe(401);
+
+    const badCookieRes = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", ["accessToken=not.a.valid.jwt"]);
+    expect(badCookieRes.status).toBe(401);
+
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send({
+      name: "Dave",
+      email: "dave@example.com",
+      password: "password123",
+    });
+
+    const meRes = await agent.get("/api/auth/me");
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.user.email).toBe("dave@example.com");
+    expect(meRes.body.user.password).toBeUndefined();
+  });
+
+  it("GET /api/auth/me returns 401 if token belongs to a deleted user", async () => {
+    const user = await User.create({
+      name: "Ghost",
+      email: "ghost@example.com",
+      password: "password123",
+    });
+    const token = signToken({ id: user._id.toString() });
+    await User.deleteOne({ _id: user._id });
+
+    const res = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", [`accessToken=${token}`]);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("POST /api/auth/logout clears accessToken cookie and invalidates subsequent /me requests", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send({
+      name: "Eve",
+      email: "eve@example.com",
+      password: "password123",
+    });
+
+    const logoutRes = await agent.post("/api/auth/logout");
+    expect(logoutRes.status).toBe(200);
+    expect(logoutRes.body).toEqual({ message: "Logged out" });
+
+    const setCookie = logoutRes.headers["set-cookie"]?.[0] || "";
+    expect(setCookie).toContain("accessToken=;");
+    expect(setCookie).toContain("HttpOnly");
+
+    const meAfterLogout = await agent.get("/api/auth/me");
+    expect(meAfterLogout.status).toBe(401);
+  });
+});

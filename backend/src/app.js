@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import authRoutes from "./routes/auth.route.js";
 import shortUrlRoutes from "./routes/shortUrl.route.js";
 import { NotFoundError } from "./utils/appError.js";
 
@@ -30,6 +31,7 @@ export function createApp() {
     });
   });
 
+  app.use("/api/auth", authRoutes);
   app.use("/", shortUrlRoutes);
 
   app.use((_req, _res, next) => {
