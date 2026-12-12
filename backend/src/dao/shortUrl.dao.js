@@ -1,0 +1,28 @@
+import { ShortUrl } from "../models/shortUrl.model.js";
+
+export async function saveShortUrl({ fullUrl, shortUrl, userId = null, expiresAt = null }) {
+  const newUrl = new ShortUrl({
+    full_url: fullUrl,
+    short_url: shortUrl,
+    user: userId,
+    expiresAt,
+  });
+
+  return newUrl.save();
+}
+
+export async function findByShortUrl(shortUrl) {
+  return ShortUrl.findOne({ short_url: shortUrl });
+}
+
+export async function incrementClicks(shortUrl) {
+  return ShortUrl.findOneAndUpdate(
+    { short_url: shortUrl },
+    { $inc: { clicks: 1 } },
+    { new: true }
+  );
+}
+
+export async function getCustomSlug(slug) {
+  return ShortUrl.findOne({ short_url: slug });
+}

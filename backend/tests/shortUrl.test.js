@@ -1,0 +1,125 @@
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import request from "supertest";
+import { errorHandler } from "../src/middleware/errorHandler.js";
+
+let app;
+let connectMongo;
+let disconnectMongo;
+let ShortUrl;
+
+beforeAll(async () => {
+  process.env.NODE_ENV = "test";
+  process.env.MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/url_shortener_test";
+  process.env.JWT_SECRET = process.env.JWT_SECRET || "test_secret_key_16_chars_min";
+
+  const mongoMod = await import("../src/config/mongo.config.js");
+  connectMongo = mongoMod.connectMongo;
+  disconnectMongo = mongoMod.disconnectMongo;
+  await connectMongo();
+
+  const modelMod = await import("../src/models/shortUrl.model.js");
+  ShortUrl = modelMod.ShortUrl;
+
+  const appMod = await import("../src/app.js");
+  app = appMod.default;
+});
+
+beforeEach(async () => {
+  await ShortUrl.deleteMany({});
+});
+
+afterAll(async () => {
+  if (ShortUrl) {
+    await ShortUrl.deleteMany({});
+  }
+  if (disconnectMongo) {
+    await disconnectMongo();
+  }
+});
+
+describe("ShortUrl API", () => {
+  it("POST /api/create creates a short URL and returns 201", async () => {
+    const res = await request(app)
+      .post("/api/create")
+      .send({ url: "https://example.com/docs" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.shortUrl).toMatch(/^http:\/\/localhost:3000\/[A-Za-z0-9_-]{7}$/);
+    expect(res.body.data.full_url).toBe("https://example.com/docs");
+    expect(res.body.data.clicks).toBe(0);
+  });
+
+  it("POST /api/create returns 400 when url is missing", async () => {
+    const res = await request(app).post("/api/create").send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe("URL is required");
+  });
+
+  it("GET /:shortUrl redirects with 302 and atomically increments clicks", async () => {
+    const created = await ShortUrl.create({
+      full_url: "https://example.com/target",
+      short_url: "abc1234",
+    });
+
+    const res1 = await request(app).get(`/${created.short_url}`);
+    expect(res1.status).toBe(302);
+    expect(res1.headers.location).toBe("https://example.com/target");
+
+    const res2 = await request(app).get(`/${created.short_url}`);
+    expect(res2.status).toBe(302);
+
+    const updated = await ShortUrl.findById(created._id);
+    expect(updated.clicks).toBe(2);
+  });
+
+  it("GET /:shortUrl returns 404 for unknown slug", async () => {
+    const res = await request(app).get("/missing1");
+
+    expect(res.status).toBe(404);
+    expect(res.body.success).toBe(false);
+  });
+
+  it("GET /:shortUrl returns 404 when link is paused or expired", async () => {
+    await ShortUrl.create({
+      full_url: "https://example.com/paused",
+      short_url: "paused1",
+      isActive: false,
+    });
+    await ShortUrl.create({
+      full_url: "https://example.com/expired",
+      short_url: "expire1",
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+
+    const pausedRes = await request(app).get("/paused1");
+    const expiredRes = await request(app).get("/expire1");
+
+    expect(pausedRes.status).toBe(404);
+    expect(expiredRes.status).toBe(404);
+  });
+
+  it("errorHandler maps MongoDB duplicate key code 11000 to 409 Conflict", () => {
+    const err = { code: 11000, keyPattern: { short_url: 1 } };
+    const statusMock = {
+      statusCode: null,
+      body: null,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        this.body = payload;
+        return this;
+      },
+    };
+
+    errorHandler(err, {}, statusMock, () => {});
+    expect(statusMock.statusCode).toBe(409);
+    expect(statusMock.body).toEqual({
+      success: false,
+      message: "Duplicate value for short_url",
+    });
+  });
+});

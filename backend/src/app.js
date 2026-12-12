@@ -3,6 +3,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
+import { errorHandler } from "./middleware/errorHandler.js";
+import shortUrlRoutes from "./routes/shortUrl.route.js";
 
 export function createApp() {
   const app = express();
@@ -26,6 +28,10 @@ export function createApp() {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use("/", shortUrlRoutes);
+
+  app.use(errorHandler);
 
   return app;
 }

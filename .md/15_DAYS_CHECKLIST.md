@@ -13,7 +13,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: `docker compose up -d` starts Redis (`allkeys-lfu`); `GET /health` returns `200 OK` with `mongo: "connected"`; `npm test` & `npm run lint` pass in `backend/`
   - Commit: `chore(day-1): initialize monorepo, docker-compose, workspace config, and express healthcheck`
 
-- [ ] **Day 2 (Dec 12) — Core URL Shortener Endpoint**
+- [x] **Day 2 (Dec 12) — Core URL Shortener Endpoint**
   - Deliverables: `ShortUrl` model (`short_url` B-Tree index), `generateNanoId`, `wrapAsync`, `AppError` hierarchy (`11000 -> 409 ConflictError`), `shortUrl.dao.js`, `shortUrl.service.js`, `POST /api/create`, `GET /:shortUrl` (atomic `$inc: { clicks: 1 }`), Supertest suite
   - Verification Gate: `npm test` passes: link creation (`201`), `302` redirect, click increment, and `404` on unknown slug
   - Commit: `feat(day-2): implement ShortUrl model, layered DAO/service, create and redirect endpoints`
