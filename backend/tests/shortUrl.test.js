@@ -122,4 +122,31 @@ describe("ShortUrl API", () => {
       message: "Duplicate value for short_url",
     });
   });
+
+  it("POST /api/create returns 400 for invalid or past expiresAt and missing body", async () => {
+    const noBodyRes = await request(app).post("/api/create");
+    expect(noBodyRes.status).toBe(400);
+    expect(noBodyRes.body.message).toBe("URL is required");
+
+    const invalidDateRes = await request(app)
+      .post("/api/create")
+      .send({ url: "https://example.com", expiresAt: "not-a-date" });
+    expect(invalidDateRes.status).toBe(400);
+    expect(invalidDateRes.body.message).toBe("Invalid expiresAt date");
+
+    const pastDateRes = await request(app)
+      .post("/api/create")
+      .send({ url: "https://example.com", expiresAt: new Date(Date.now() - 60_000).toISOString() });
+    expect(pastDateRes.status).toBe(400);
+    expect(pastDateRes.body.message).toBe("expiresAt must be in the future");
+  });
+
+  it("unknown multi-segment routes return JSON 404", async () => {
+    const res = await request(app).get("/api/does/not/exist");
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      success: false,
+      message: "Route not found",
+    });
+  });
 });

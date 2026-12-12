@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import shortUrlRoutes from "./routes/shortUrl.route.js";
+import { NotFoundError } from "./utils/appError.js";
 
 export function createApp() {
   const app = express();
@@ -30,6 +31,10 @@ export function createApp() {
   });
 
   app.use("/", shortUrlRoutes);
+
+  app.use((_req, _res, next) => {
+    next(new NotFoundError("Route not found"));
+  });
 
   app.use(errorHandler);
 

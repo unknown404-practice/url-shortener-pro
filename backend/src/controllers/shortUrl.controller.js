@@ -1,10 +1,21 @@
 import { env } from "../config/env.js";
 import { createShortUrlWithoutUser, resolveShortUrl } from "../services/shortUrl.service.js";
+import { BadRequestError } from "../utils/appError.js";
 import { wrapAsync } from "../utils/wrapAsync.js";
 
 export const createShortUrl = wrapAsync(async (req, res) => {
-  const { url, expiresAt } = req.body;
-  const parsedExpiresAt = expiresAt ? new Date(expiresAt) : null;
+  const { url, expiresAt } = req.body ?? {};
+  let parsedExpiresAt = null;
+
+  if (expiresAt !== undefined && expiresAt !== null && expiresAt !== "") {
+    parsedExpiresAt = new Date(expiresAt);
+    if (Number.isNaN(parsedExpiresAt.getTime())) {
+      throw new BadRequestError("Invalid expiresAt date");
+    }
+    if (parsedExpiresAt <= new Date()) {
+      throw new BadRequestError("expiresAt must be in the future");
+    }
+  }
 
   const created = await createShortUrlWithoutUser(url, parsedExpiresAt);
 

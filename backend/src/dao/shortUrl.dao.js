@@ -23,6 +23,19 @@ export async function incrementClicks(shortUrl) {
   );
 }
 
+export async function findActiveAndIncrementClicks(shortUrl) {
+  const now = new Date();
+  return ShortUrl.findOneAndUpdate(
+    {
+      short_url: shortUrl,
+      isActive: true,
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+    },
+    { $inc: { clicks: 1 } },
+    { new: true }
+  );
+}
+
 export async function getCustomSlug(slug) {
   return ShortUrl.findOne({ short_url: slug });
 }
