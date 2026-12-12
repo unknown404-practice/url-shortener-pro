@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import request from "supertest";
 
 let app;
@@ -195,6 +195,34 @@ describe("Auth API", () => {
     expect(res.status).toBe(401);
   });
 
+  it("GET /api/auth/me returns 401 if token payload id is not a valid ObjectId", async () => {
+    const token = signToken({ id: "not-a-valid-objectid" });
+
+    const res = await request(app)
+      .get("/api/auth/me")
+      .set("Cookie", [`accessToken=${token}`]);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("POST /api/auth/register handles concurrent duplicate registrations with 201 and 409", async () => {
+    await User.init();
+
+    const payload = {
+      name: "Concurrent User",
+      email: "race@example.com",
+      password: "password123",
+    };
+
+    const [res1, res2] = await Promise.all([
+      request(app).post("/api/auth/register").send(payload),
+      request(app).post("/api/auth/register").send(payload),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+  });
+
   it("POST /api/auth/logout clears accessToken cookie and invalidates subsequent /me requests", async () => {
     const agent = request.agent(app);
     await agent.post("/api/auth/register").send({
@@ -213,5 +241,22 @@ describe("Auth API", () => {
 
     const meAfterLogout = await agent.get("/api/auth/me");
     expect(meAfterLogout.status).toBe(401);
+  });
+
+  it("cookie.config.js sets secure: true and sameSite: 'none' when NODE_ENV=production", async () => {
+    const prevEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      vi.resetModules();
+      const prodCookieMod = await import("../src/config/cookie.config.js");
+      expect(prodCookieMod.cookieOptions.httpOnly).toBe(true);
+      expect(prodCookieMod.cookieOptions.secure).toBe(true);
+      expect(prodCookieMod.cookieOptions.sameSite).toBe("none");
+      expect(prodCookieMod.clearCookieOptions.secure).toBe(true);
+      expect(prodCookieMod.clearCookieOptions.sameSite).toBe("none");
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      vi.resetModules();
+    }
   });
 });

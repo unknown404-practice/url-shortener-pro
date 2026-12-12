@@ -17,11 +17,20 @@ export const authMiddleware = wrapAsync(async (req, _res, next) => {
     throw new UnauthorizedError("Unauthorized");
   }
 
-  if (!decoded?.id) {
+  if (typeof decoded?.id !== "string" || !decoded.id) {
     throw new UnauthorizedError("Unauthorized");
   }
 
-  const user = await findUserById(decoded.id);
+  let user;
+  try {
+    user = await findUserById(decoded.id);
+  } catch (err) {
+    if (err?.name === "CastError") {
+      throw new UnauthorizedError("Unauthorized");
+    }
+    throw err;
+  }
+
   if (!user) {
     throw new UnauthorizedError("Unauthorized");
   }
