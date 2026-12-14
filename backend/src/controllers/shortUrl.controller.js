@@ -11,7 +11,9 @@ export const createShortUrl = wrapAsync(async (req, res) => {
   const { url, slug, expiresAt } = req.body ?? {};
   let parsedExpiresAt = null;
 
-  if (expiresAt !== undefined && expiresAt !== null && expiresAt !== "") {
+  if (expiresAt instanceof Date) {
+    parsedExpiresAt = expiresAt;
+  } else if (expiresAt !== undefined && expiresAt !== null && expiresAt !== "") {
     if (typeof expiresAt !== "string") {
       throw new BadRequestError("Invalid expiresAt date");
     }

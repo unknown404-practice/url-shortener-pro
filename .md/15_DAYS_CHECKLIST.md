@@ -28,7 +28,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: `npm test` confirms authenticated custom slug succeeds, duplicate returns `409`, unauthenticated custom slug falls back to NanoID
   - Commit: `feat(day-4): add auth/attachUser middlewares, custom slugs, and user URLs endpoint`
 
-- [ ] **Day 5 (Dec 15) — Zod Validation, URL Sanitization & Security Audit**
+- [x] **Day 5 (Dec 15) — Zod Validation, URL Sanitization & Security Audit**
   - Deliverables: `validate.js`, `shortUrl.validator.js`, `auth.validator.js`, `urlValidator.js` (allow only `http:`/`https:`, block `javascript:`/`data:` and self-domain redirect loops), `/security-audit` pass
   - Verification Gate: `npm test` passes 100%; `/security-audit` checklist green
   - Commit: `feat(day-5): add Zod request validation, URL protocol sanitization, and security audit fixes`

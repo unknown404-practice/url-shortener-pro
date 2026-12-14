@@ -1,0 +1,187 @@
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import request from "supertest";
+import { z } from "zod";
+import app from "../src/app.js";
+import { connectMongo, disconnectMongo } from "../src/config/mongo.config.js";
+import { ShortUrl } from "../src/models/shortUrl.model.js";
+import { User } from "../src/models/user.model.js";
+import { validate } from "../src/middleware/validate.js";
+import { validateTargetUrl } from "../src/utils/urlValidator.js";
+
+beforeAll(async () => {
+  await connectMongo();
+});
+
+beforeEach(async () => {
+  await Promise.all([ShortUrl.deleteMany({}), User.deleteMany({})]);
+});
+
+afterAll(async () => {
+  await Promise.all([ShortUrl.deleteMany({}), User.deleteMany({})]);
+  await disconnectMongo();
+});
+
+describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
+  describe("validate middleware unit tests", () => {
+    it("strips unknown fields and attaches parsed data to req.body, req.params, req.query", () => {
+      const middleware = validate({
+        params: z.object({ id: z.string().trim().min(1) }),
+        query: z.object({ page: z.coerce.number().int().positive().default(1) }),
+        body: z.object({ name: z.string().trim() }),
+      });
+
+      const req = {
+        params: { id: " 42 ", extraParam: "drop" },
+        query: { page: "3", extraQuery: "drop" },
+        body: { name: " Alice ", __proto__: {}, extraBody: "drop" },
+      };
+
+      let nextErr = "not-called";
+      middleware(req, {}, (err) => {
+        nextErr = err;
+      });
+
+      expect(nextErr).toBeUndefined();
+      expect(req.params).toEqual({ id: "42" });
+      expect(req.query).toEqual({ page: 3 });
+      expect(req.body).toEqual({ name: "Alice" });
+    });
+
+    it("forwards BadRequestError (400) on schema failure and UnauthorizedError (401) when configured", () => {
+      const badReqMw = validate(z.object({ name: z.string().min(2, "Too short") }));
+      let err400;
+      badReqMw({ body: { name: "a" } }, {}, (err) => {
+        err400 = err;
+      });
+      expect(err400.statusCode).toBe(400);
+      expect(err400.message).toBe("Too short");
+
+      const authMw = validate(z.object({ email: z.string().email() }), {
+        statusCode: 401,
+        message: "Invalid credentials",
+      });
+      let err401;
+      authMw({ body: { email: "bad" } }, {}, (err) => {
+        err401 = err;
+      });
+      expect(err401.statusCode).toBe(401);
+      expect(err401.message).toBe("Invalid credentials");
+    });
+  });
+
+  describe("validateTargetUrl & POST /api/create sanitization", () => {
+    it("rejects dangerous protocols, oversized URLs, non-strings, and self-domain redirect loops", async () => {
+      const dangerousPayloads = [
+        "javascript:alert(1)",
+        "JAVASCRIPT:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "vbscript:msgbox(1)",
+        "file:///etc/passwd",
+        "ftp://example.com/file",
+        "http://localhost:3000/abc1234",
+        "http://LOCALHOST:3000/xyz",
+        "http://user@localhost:3000/loop",
+        `https://example.com/${"a".repeat(2040)}`,
+        { $ne: null },
+        12345,
+      ];
+
+      for (const url of dangerousPayloads) {
+        const res = await request(app).post("/api/create").send({ url });
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+      }
+    });
+
+    it("normalizes valid http/https URLs and accepts future expiresAt and empty slug", async () => {
+      expect(validateTargetUrl("  https://Example.COM/path?a=1#frag  ")).toBe(
+        "https://example.com/path?a=1#frag"
+      );
+
+      const futureDate = new Date(Date.now() + 86_400_000).toISOString();
+      const res = await request(app).post("/api/create").send({
+        url: "https://example.com/valid?x=1",
+        slug: "   ",
+        expiresAt: futureDate,
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.full_url).toBe("https://example.com/valid?x=1");
+      expect(res.body.data.short_url).toMatch(/^[A-Za-z0-9_-]{7}$/);
+      expect(new Date(res.body.data.expiresAt).toISOString()).toBe(futureDate);
+    });
+
+    it("rejects reserved slugs case-insensitively and overly long slugs", async () => {
+      const agent = request.agent(app);
+      await agent.post("/api/auth/register").send({
+        name: "Validator User",
+        email: "validator@example.com",
+        password: "password123",
+      });
+
+      for (const slug of ["API", "Health", "Auth", "Dashboard", "Analytics", "a".repeat(33)]) {
+        const res = await agent.post("/api/create").send({
+          url: "https://example.com/test",
+          slug,
+        });
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+      }
+    });
+  });
+
+  describe("Auth Zod validation & NoSQL injection protection", () => {
+    it("rejects NoSQL injection objects and invalid fields on /api/auth/register with 400", async () => {
+      const badPayloads = [
+        { name: { $gt: "" }, email: "a@b.com", password: "password123" },
+        { name: "Alice", email: { $ne: null }, password: "password123" },
+        { name: "Alice", email: "a@b.com", password: { $ne: "" } },
+        { name: "   ", email: "a@b.com", password: "password123" },
+        { name: "A".repeat(101), email: "a@b.com", password: "password123" },
+      ];
+
+      for (const payload of badPayloads) {
+        const res = await request(app).post("/api/auth/register").send(payload);
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+      }
+    });
+
+    it("rejects NoSQL injection objects and malformed credentials on /api/auth/login with generic 401", async () => {
+      const badLogins = [
+        { email: { $ne: null }, password: { $ne: null } },
+        { email: "not-an-email", password: "password123" },
+        { email: "alice@example.com", password: "" },
+        { email: "alice@example.com", password: 123456 },
+      ];
+
+      for (const payload of badLogins) {
+        const res = await request(app).post("/api/auth/login").send(payload);
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual({
+          success: false,
+          message: "Invalid credentials",
+        });
+      }
+    });
+  });
+
+  describe("CORS & Security Headers", () => {
+    it("allows configured FRONTEND_URL with credentials and blocks untrusted origins", async () => {
+      const allowedRes = await request(app)
+        .get("/health")
+        .set("Origin", "http://localhost:5173");
+
+      expect(allowedRes.status).toBe(200);
+      expect(allowedRes.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+      expect(allowedRes.headers["access-control-allow-credentials"]).toBe("true");
+      expect(allowedRes.headers["referrer-policy"]).toBe("no-referrer");
+
+      const blockedRes = await request(app)
+        .get("/health")
+        .set("Origin", "https://evil.example.com");
+
+      expect(blockedRes.headers["access-control-allow-origin"]).toBeUndefined();
+    });
+  });
+});
