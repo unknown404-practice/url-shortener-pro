@@ -26,9 +26,19 @@ export default function AuthPage() {
       setError("Enter both email and password.");
       return;
     }
-    if (mode === "register" && !name.trim()) {
-      setError("Enter your name to create an account.");
-      return;
+    if (mode === "register") {
+      if (!name.trim()) {
+        setError("Enter your name to create an account.");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters.");
+        return;
+      }
+      if (password.length > 72) {
+        setError("Password must be at most 72 characters.");
+        return;
+      }
     }
 
     setBusy(true);
@@ -120,7 +130,10 @@ export default function AuthPage() {
                         autoComplete="name"
                         placeholder="Operator name"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (error) setError("");
+                        }}
                       />
                     </div>
                   )}
@@ -136,7 +149,10 @@ export default function AuthPage() {
                       autoComplete="email"
                       placeholder="operator@snapedge.io"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (error) setError("");
+                      }}
                     />
                   </div>
 
@@ -151,7 +167,10 @@ export default function AuthPage() {
                       autoComplete={mode === "login" ? "current-password" : "new-password"}
                       placeholder="••••••••"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (error) setError("");
+                      }}
                     />
                   </div>
 

@@ -122,10 +122,30 @@ function normalizeBackendLink(doc) {
 function loadSessionLinks() {
   try {
     const raw = sessionStorage.getItem(SESSION_LINKS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.code === "string" && typeof item.longUrl === "string")
+      .map((item) => ({
+        ...item,
+        clicks: typeof item.clicks === "number" && Number.isFinite(item.clicks) ? item.clicks : 0,
+        createdAt:
+          typeof item.createdAt === "number" && Number.isFinite(item.createdAt)
+            ? item.createdAt
+            : Date.now(),
+      }));
   } catch {
     return [];
   }
+}
+
+function formatTimestamp(ts) {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) {
+    return { iso: "", label: "—" };
+  }
+  return { iso: date.toISOString(), label: date.toLocaleString() };
 }
 
 export default function SnapedgeApp() {
@@ -139,6 +159,14 @@ export default function SnapedgeApp() {
   const [navOpen, setNavOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
+    };
+  }, []);
 
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
@@ -161,14 +189,17 @@ export default function SnapedgeApp() {
   const pushToast = useCallback((kind, title, message) => {
     const id = ++toastId.current;
     setToasts((t) => [...t, { id, kind, title, message }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4600);
+    const timer = setTimeout(() => {
+      setToasts((t) => t.filter((x) => x.id !== id));
+    }, 4600);
+    timersRef.current.push(timer);
   }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const notfound = params.get("notfound");
     if (notfound) {
-      pushToast("error", "Edge not found", `No link is registered for /${notfound}.`);
+      pushToast("error", "Edge not found", `No link is registered for /${notfound.slice(0, 64)}.`);
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, [pushToast]);
@@ -245,7 +276,8 @@ export default function SnapedgeApp() {
       }
     } catch (err) {
       const msg = err.message || "Could not reach the shortening core. Try again.";
-      if (msg.toLowerCase().includes("slug")) {
+      const lower = msg.toLowerCase();
+      if (lower.includes("slug") || lower.includes("short_url")) {
         setSlugError(msg);
       } else {
         setError(msg);
@@ -257,9 +289,10 @@ export default function SnapedgeApp() {
 
   function handleRedirectClick(code) {
     if (isAuthenticated) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         queryClient.invalidateQueries({ queryKey: ["userUrls"] });
       }, 700);
+      timersRef.current.push(timer);
     } else {
       setSessionLinks((prev) =>
         prev.map((item) => (item.code === code ? { ...item, clicks: item.clicks + 1 } : item))
@@ -658,9 +691,14 @@ export default function SnapedgeApp() {
                           <span className="cyber-badge cyber-badge--counter">{l.clicks}</span>
                         </td>
                         <td>
-                          <time dateTime={new Date(l.createdAt).toISOString()}>
-                            {new Date(l.createdAt).toLocaleString()}
-                          </time>
+                          {(() => {
+                            const ts = formatTimestamp(l.createdAt);
+                            return ts.iso ? (
+                              <time dateTime={ts.iso}>{ts.label}</time>
+                            ) : (
+                              <span>{ts.label}</span>
+                            );
+                          })()}
                         </td>
                         <td>
                           <div className="cyber-flex cyber-flex-wrap cyber-gap-xs">
