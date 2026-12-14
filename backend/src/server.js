@@ -10,7 +10,9 @@ async function startServer() {
   await connectMongo();
 
   server = app.listen(env.PORT, () => {
-    console.log(`Server listening on port ${env.PORT} (${env.APP_URL}, env: ${env.NODE_ENV})`);
+    const localUrl = `http://localhost:${env.PORT}`;
+    console.log(`Backend ready -> ${localUrl} (${env.NODE_ENV})`);
+    console.log(`Health check  -> ${localUrl}/health`);
   });
 }
 

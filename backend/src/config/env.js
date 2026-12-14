@@ -12,17 +12,19 @@ if (process.env.NODE_ENV !== "test") {
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
-  MONGO_URI: z.string().min(1, "MONGO_URI is required"),
-  REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
+  MONGO_URI: z.string().trim().min(1, "MONGO_URI is required"),
+  REDIS_URL: z.string().trim().min(1).default("redis://localhost:6379"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
-  JWT_EXPIRES_IN: z.string().default("7d"),
+  JWT_EXPIRES_IN: z.string().trim().default("7d"),
   APP_URL: z
     .string()
+    .trim()
     .url()
     .default("http://localhost:3000")
     .transform((v) => v.replace(/\/+$/, "")),
   FRONTEND_URL: z
     .string()
+    .trim()
     .url()
     .default("http://localhost:5173")
     .transform((v) => v.replace(/\/+$/, "")),
