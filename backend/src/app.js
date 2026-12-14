@@ -31,6 +31,16 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: "16kb" }));
   app.use(cookieParser());
 
+  app.get("/", (_req, res) => {
+    const dbReady = mongoose.connection.readyState === 1;
+    res.status(200).json({
+      service: "url-shortener-pro-api",
+      status: "ok",
+      mongo: dbReady ? "connected" : "disconnected",
+      health: "/health",
+    });
+  });
+
   app.get("/health", (_req, res) => {
     const dbReady = mongoose.connection.readyState === 1;
     res.status(200).json({
