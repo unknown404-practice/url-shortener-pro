@@ -166,6 +166,7 @@ export default function SnapedgeApp() {
     return () => {
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
+      setToasts([]);
     };
   }, []);
 
@@ -210,23 +211,20 @@ export default function SnapedgeApp() {
     timersRef.current.add(timer);
   }, []);
 
-  const notFoundSlugRef = useRef(
-    (() => {
-      const params = new URLSearchParams(window.location.search);
-      const val = params.get("notfound");
-      if (val) {
-        window.history.replaceState({}, "", window.location.pathname);
-      }
-      return val;
-    })()
-  );
+  const [notFoundSlug] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const val = params.get("notfound");
+    if (val) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    return val;
+  });
 
   useEffect(() => {
-    if (notFoundSlugRef.current) {
-      const slugVal = notFoundSlugRef.current;
-      pushToast("error", "Edge not found", `No link is registered for /${slugVal.slice(0, 64)}.`);
+    if (notFoundSlug) {
+      pushToast("error", "Edge not found", `No link is registered for /${notFoundSlug.slice(0, 64)}.`);
     }
-  }, [pushToast]);
+  }, [notFoundSlug, pushToast]);
 
   useEffect(() => {
     try {

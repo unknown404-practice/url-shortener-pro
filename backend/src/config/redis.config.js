@@ -1,7 +1,7 @@
 import Redis from "ioredis";
 import { env } from "./env.js";
 
-const SHORT_URL_PREFIX = "shorturl:";
+const SHORT_URL_PREFIX = env.NODE_ENV === "test" ? "test:shorturl:" : "shorturl:";
 const DEFAULT_TTL_SECONDS = 3600;
 
 let redisClient = null;
@@ -28,10 +28,7 @@ export function getRedisClient() {
     maxRetriesPerRequest: 1,
     retryStrategy: isTest
       ? () => null
-      : (times) => {
-          if (times > 5) return null;
-          return Math.min(times * 200, 2000);
-        },
+      : (times) => Math.min(times * 500, 30000),
   });
 
   redisClient.on("ready", () => {

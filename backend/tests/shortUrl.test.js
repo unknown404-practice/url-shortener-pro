@@ -6,6 +6,9 @@ let app;
 let connectMongo;
 let disconnectMongo;
 let disconnectRedis;
+let getCachedShortUrl;
+let setCachedShortUrl;
+let deleteCachedShortUrl;
 let ShortUrl;
 
 beforeAll(async () => {
@@ -20,6 +23,9 @@ beforeAll(async () => {
 
   const redisMod = await import("../src/config/redis.config.js");
   disconnectRedis = redisMod.disconnectRedis;
+  getCachedShortUrl = redisMod.getCachedShortUrl;
+  setCachedShortUrl = redisMod.setCachedShortUrl;
+  deleteCachedShortUrl = redisMod.deleteCachedShortUrl;
 
   const modelMod = await import("../src/models/shortUrl.model.js");
   ShortUrl = modelMod.ShortUrl;
@@ -30,6 +36,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await ShortUrl.deleteMany({});
+  if (deleteCachedShortUrl) {
+    await Promise.all(
+      ["abc1234", "paused1", "expire1", "stale1"].map((slug) => deleteCachedShortUrl(slug))
+    );
+  }
 });
 
 afterAll(async () => {
@@ -205,12 +216,36 @@ describe("ShortUrl API", () => {
     expect(res.status).toBe(201);
     expect(res.body.data.full_url).toBe("https://example.com/trailing-slash");
 
-    const { getCachedShortUrl, setCachedShortUrl, deleteCachedShortUrl } = await import(
-      "../src/config/redis.config.js"
-    );
     await expect(setCachedShortUrl("test-slug", { full_url: "https://example.com" })).resolves.toBeUndefined();
     const cached = await getCachedShortUrl("non-existent-key-12345");
     expect(cached).toBeNull();
     await expect(deleteCachedShortUrl("test-slug")).resolves.toBeUndefined();
+  });
+
+  it("GET /:shortUrl self-heals stale Redis cache entries and returns 404 when deleted", async () => {
+    const created = await ShortUrl.create({
+      full_url: "https://example.com/healed",
+      short_url: "stale1",
+    });
+
+    // Seed Redis with a stale non-existent ObjectId for the same slug
+    await setCachedShortUrl("stale1", {
+      id: "000000000000000000000000",
+      full_url: "https://example.com/old-target",
+      expiresAt: null,
+      isActive: true,
+    });
+
+    const res = await request(app).get("/stale1");
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("https://example.com/healed");
+
+    const updated = await ShortUrl.findById(created._id);
+    expect(updated.clicks).toBe(1);
+
+    // Delete from MongoDB and verify subsequent request returns 404 even if cached
+    await ShortUrl.deleteOne({ _id: created._id });
+    const missingRes = await request(app).get("/stale1");
+    expect(missingRes.status).toBe(404);
   });
 });

@@ -72,7 +72,7 @@ export async function createShortUrlWithUser(url, userId, slug = null, expiresAt
 
 export async function resolveShortUrl(shortUrl) {
   const cached = await getCachedShortUrl(shortUrl);
-  if (cached) {
+  if (cached && cached.id && cached.full_url) {
     const isExpired = cached.expiresAt && new Date(cached.expiresAt) <= new Date();
     if (!cached.isActive || isExpired) {
       await deleteCachedShortUrl(shortUrl);
@@ -80,12 +80,12 @@ export async function resolveShortUrl(shortUrl) {
     }
 
     const updated = await incrementClicksById(cached.id);
-    if (!updated) {
-      await deleteCachedShortUrl(shortUrl);
-      throw new NotFoundError("Short URL not found");
+    if (updated) {
+      return cached.full_url;
     }
 
-    return cached.full_url;
+    // Cache entry is stale (e.g. document deleted/recreated); evict and fall back to MongoDB.
+    await deleteCachedShortUrl(shortUrl);
   }
 
   const urlDoc = await findActiveAndIncrementClicks(shortUrl);
