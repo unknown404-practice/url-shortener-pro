@@ -2,7 +2,26 @@ import { env } from "../config/env.js";
 import { BadRequestError } from "./appError.js";
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
-const appHost = new URL(env.APP_URL).host.toLowerCase();
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function getNormalizedHostParts(urlObj) {
+  const hostname = urlObj.hostname.replace(/\.+$/, "").toLowerCase();
+  const port = urlObj.port || (urlObj.protocol === "https:" ? "443" : "80");
+  return { hostname, port };
+}
+
+const appUrlParts = getNormalizedHostParts(new URL(env.APP_URL));
+
+function isSelfRedirect(parsedUrl) {
+  const target = getNormalizedHostParts(parsedUrl);
+  if (target.port !== appUrlParts.port) {
+    return false;
+  }
+  if (target.hostname === appUrlParts.hostname) {
+    return true;
+  }
+  return LOOPBACK_HOSTS.has(appUrlParts.hostname) && LOOPBACK_HOSTS.has(target.hostname);
+}
 
 /**
  * Validates and normalizes user-supplied target URLs.
@@ -29,7 +48,7 @@ export function validateTargetUrl(rawUrl) {
     throw new BadRequestError("Only http and https URLs are allowed");
   }
 
-  if (parsed.host.toLowerCase() === appHost) {
+  if (isSelfRedirect(parsed)) {
     throw new BadRequestError("Cannot shorten a URL pointing to this domain");
   }
 

@@ -80,6 +80,9 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
         "ftp://example.com/file",
         "http://localhost:3000/abc1234",
         "http://LOCALHOST:3000/xyz",
+        "http://localhost.:3000/trailing-dot",
+        "http://127.0.0.1:3000/ipv4-loop",
+        "http://[::1]:3000/ipv6-loop",
         "http://user@localhost:3000/loop",
         `https://example.com/${"a".repeat(2040)}`,
         { $ne: null },
@@ -96,6 +99,9 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
     it("normalizes valid http/https URLs and accepts future expiresAt and empty slug", async () => {
       expect(validateTargetUrl("  https://Example.COM/path?a=1#frag  ")).toBe(
         "https://example.com/path?a=1#frag"
+      );
+      expect(validateTargetUrl("http://localhost:8080/different-port")).toBe(
+        "http://localhost:8080/different-port"
       );
 
       const futureDate = new Date(Date.now() + 86_400_000).toISOString();
