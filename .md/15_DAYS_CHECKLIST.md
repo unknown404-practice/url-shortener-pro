@@ -37,17 +37,17 @@ Each day is checked off only after its **Verification Gate** passes and its comm
 
 ## Phase 2: Modern React Frontend (Days 6–8)
 
-- [ ] **Day 6 (Dec 16) — React + Vite + Tailwind & Anonymous Shortener**
+- [x] **Day 6 (Dec 16) — React + Vite + Tailwind & Anonymous Shortener**
   - Deliverables: `frontend/` scaffold, `axiosInstance.js` (`withCredentials: true`), `shortUrl.api.js`, `HomePage.jsx`, `UrlForm.jsx` (anonymous shortening + 2s copy feedback)
   - Verification Gate: User can shorten a URL on `/` and copy with visual feedback; zero CORS errors
   - Commit: `feat(day-6): scaffold React/Vite/Tailwind frontend with anonymous URL shortener`
 
-- [ ] **Day 7 (Dec 17) — TanStack Router & Redux Toolkit Auth**
+- [x] **Day 7 (Dec 17) — TanStack Router & Redux Toolkit Auth**
   - Deliverables: Code-first TanStack Router (`routeTree.js`, `RootLayout.jsx`, `Navbar.jsx`), Redux Toolkit (`store.js`, `authSlice.js`), `user.api.js`, `AuthPage.jsx` (`LoginForm.jsx` / `RegisterForm.jsx`)
   - Verification Gate: Registration, login, and logout update `Navbar` and Redux state without full page reloads
   - Commit: `feat(day-7): configure TanStack Router, Redux Toolkit auth state, and AuthPage`
 
-- [ ] **Day 8 (Dec 18) — Protected Dashboard, Live Sync & E2E Verification**
+- [x] **Day 8 (Dec 18) — Protected Dashboard, Live Sync & E2E Verification**
   - Deliverables: `authHelper.js` (`beforeLoad` + `queryClient.ensureQueryData`), conditional custom slug input in `UrlForm.jsx`, `UserUrlsTable.jsx` (`useQuery` 30s refetch + `invalidateQueries(['userUrls'])`)
   - Verification Gate: Reloading `/dashboard` preserves session; deleting `accessToken` redirects to `/auth`; `/verify-ui` passes via `/browser`
   - Commit: `feat(day-8): implement protected dashboard, live URL table sync, and E2E UI verification`
@@ -85,7 +85,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: Real req/sec, avg, p95, p99 numbers recorded in `README.md`; zero open security issues
   - Commit: `perf(day-13): capture MongoDB vs Redis LFU autocannon benchmarks and security audit`
 
-- [ ] **Day 14 (Dec 24) — Dockerfiles & Full-Stack CI/CD**
+- [x] **Day 14 (Dec 24) — Dockerfiles & Full-Stack CI/CD**
   - Deliverables: Multi-stage `backend/Dockerfile`, `frontend/Dockerfile` (Nginx SPA `try_files`), full `.github/workflows/ci.yml` (lint + backend tests + frontend build)
   - Verification Gate: `docker compose up --build` runs full stack cleanly; GitHub Actions CI passes green
   - Commit: `ci(day-14): add production Dockerfiles and full-stack GitHub Actions CI pipeline`
