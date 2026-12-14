@@ -26,6 +26,10 @@ const envSchema = z.object({
     .url()
     .default("http://localhost:5173")
     .transform((v) => v.replace(/\/+$/, "")),
+  COOKIE_SECURE: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === "true")),
 });
 
 const parsed = envSchema.safeParse(process.env);

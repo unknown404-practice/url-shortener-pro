@@ -3,8 +3,21 @@ import { env } from "./env.js";
 
 const MAX_RETRIES = 5;
 const RETRY_DELAY_MS = 3000;
+let listenersAttached = false;
 
 export async function connectMongo(retries = MAX_RETRIES) {
+  if (!listenersAttached) {
+    listenersAttached = true;
+    mongoose.connection.on("error", (err) => {
+      console.error("MongoDB connection error:", err.message);
+    });
+    mongoose.connection.on("disconnected", () => {
+      if (env.NODE_ENV !== "test") {
+        console.warn("MongoDB disconnected");
+      }
+    });
+  }
+
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const conn = await mongoose.connect(env.MONGO_URI);
