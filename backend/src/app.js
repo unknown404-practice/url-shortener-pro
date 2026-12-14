@@ -37,7 +37,7 @@ export function createApp() {
       service: "url-shortener-pro-api",
       status: "ok",
       mongo: dbReady ? "connected" : "disconnected",
-      health: "/health",
+      health: dbReady ? "Healthy" : "Degraded",
     });
   });
 
