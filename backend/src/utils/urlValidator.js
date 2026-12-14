@@ -2,7 +2,37 @@ import { env } from "../config/env.js";
 import { BadRequestError } from "./appError.js";
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOOPBACK_HOSTS = new Set([
+  "localhost",
+  "0.0.0.0",
+  "[::]",
+  "[::1]",
+  "[0:0:0:0:0:0:0:1]",
+  "[::ffff:127.0.0.1]",
+  "[::ffff:7f00:1]",
+]);
+
+export const CUSTOM_SLUG_REGEX = /^[a-zA-Z0-9_-]{3,32}$/;
+export const RESERVED_SLUGS = new Set([
+  "api",
+  "health",
+  "auth",
+  "dashboard",
+  "analytics",
+  "login",
+  "register",
+  "logout",
+]);
+
+function isLoopbackHost(hostname) {
+  if (LOOPBACK_HOSTS.has(hostname)) {
+    return true;
+  }
+  if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)) {
+    return true;
+  }
+  return /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(hostname);
+}
 
 function getNormalizedHostParts(urlObj) {
   const hostname = urlObj.hostname.replace(/\.+$/, "").toLowerCase();
@@ -20,12 +50,12 @@ function isSelfRedirect(parsedUrl) {
   if (target.hostname === appUrlParts.hostname) {
     return true;
   }
-  return LOOPBACK_HOSTS.has(appUrlParts.hostname) && LOOPBACK_HOSTS.has(target.hostname);
+  return isLoopbackHost(appUrlParts.hostname) && isLoopbackHost(target.hostname);
 }
 
 /**
  * Validates and normalizes user-supplied target URLs.
- * Blocks non-HTTP(S) schemes (javascript:, data:, vbscript:, file:) and self-referential redirect loops.
+ * Blocks non-HTTP(S) schemes, embedded credentials, and self-referential redirect loops.
  */
 export function validateTargetUrl(rawUrl) {
   if (typeof rawUrl !== "string" || !rawUrl.trim()) {
@@ -48,9 +78,43 @@ export function validateTargetUrl(rawUrl) {
     throw new BadRequestError("Only http and https URLs are allowed");
   }
 
+  if (parsed.username || parsed.password) {
+    throw new BadRequestError("URLs with embedded credentials are not allowed");
+  }
+
   if (isSelfRedirect(parsed)) {
     throw new BadRequestError("Cannot shorten a URL pointing to this domain");
   }
 
   return parsed.toString();
+}
+
+/**
+ * Validates and normalizes an optional custom slug.
+ * Returns null when omitted/empty, or throws BadRequestError on invalid/reserved slugs.
+ */
+export function validateCustomSlug(slug) {
+  if (slug === undefined || slug === null) {
+    return null;
+  }
+  if (typeof slug !== "string") {
+    throw new BadRequestError("Custom slug must be a string");
+  }
+
+  const trimmed = slug.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (!CUSTOM_SLUG_REGEX.test(trimmed)) {
+    throw new BadRequestError(
+      "Custom slug must be 3-32 characters using letters, numbers, hyphens, or underscores"
+    );
+  }
+
+  if (RESERVED_SLUGS.has(trimmed.toLowerCase())) {
+    throw new BadRequestError("This custom slug is reserved");
+  }
+
+  return trimmed;
 }

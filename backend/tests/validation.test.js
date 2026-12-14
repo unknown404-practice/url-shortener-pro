@@ -82,8 +82,14 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
         "http://LOCALHOST:3000/xyz",
         "http://localhost.:3000/trailing-dot",
         "http://127.0.0.1:3000/ipv4-loop",
+        "http://127.0.0.2:3000/ipv4-subnet-loop",
+        "http://0.0.0.0:3000/zero-loop",
+        "http://[::]:3000/ipv6-zero",
         "http://[::1]:3000/ipv6-loop",
+        "http://[::ffff:127.0.0.1]:3000/ipv6-mapped-loop",
         "http://user@localhost:3000/loop",
+        "https://trusted.com@evil.com/phish",
+        "https://user:pass@example.com/creds",
         `https://example.com/${"a".repeat(2040)}`,
         { $ne: null },
         12345,
@@ -125,7 +131,17 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
         password: "password123",
       });
 
-      for (const slug of ["API", "Health", "Auth", "Dashboard", "Analytics", "a".repeat(33)]) {
+      for (const slug of [
+        "API",
+        "Health",
+        "Auth",
+        "Dashboard",
+        "Analytics",
+        "Login",
+        "Register",
+        "Logout",
+        "a".repeat(33),
+      ]) {
         const res = await agent.post("/api/create").send({
           url: "https://example.com/test",
           slug,
@@ -188,6 +204,22 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
         .set("Origin", "https://evil.example.com");
 
       expect(blockedRes.headers["access-control-allow-origin"]).toBeUndefined();
+    });
+
+    it("returns 404 JSON on /api root and /api/create GET without hitting /:shortUrl", async () => {
+      const apiRootRes = await request(app).get("/api");
+      expect(apiRootRes.status).toBe(404);
+      expect(apiRootRes.body).toEqual({
+        success: false,
+        message: "Route not found",
+      });
+
+      const getCreateRes = await request(app).get("/api/create");
+      expect(getCreateRes.status).toBe(404);
+      expect(getCreateRes.body).toEqual({
+        success: false,
+        message: "Route not found",
+      });
     });
   });
 });

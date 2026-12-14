@@ -1,8 +1,5 @@
 import { z } from "zod";
-import { validateTargetUrl } from "../utils/urlValidator.js";
-
-export const CUSTOM_SLUG_REGEX = /^[a-zA-Z0-9_-]{3,32}$/;
-export const RESERVED_SLUGS = new Set(["api", "health", "auth", "dashboard", "analytics"]);
+import { validateCustomSlug, validateTargetUrl } from "../utils/urlValidator.js";
 
 const urlSchema = z.any().transform((val, ctx) => {
   try {
@@ -20,40 +17,15 @@ const slugSchema = z
   .any()
   .optional()
   .transform((val, ctx) => {
-    if (val === undefined || val === null) {
-      return null;
-    }
-    if (typeof val !== "string") {
+    try {
+      return validateCustomSlug(val);
+    } catch (err) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Custom slug must be a string",
+        message: err.message,
       });
       return z.NEVER;
     }
-
-    const trimmed = val.trim();
-    if (!trimmed) {
-      return null;
-    }
-
-    if (!CUSTOM_SLUG_REGEX.test(trimmed)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message:
-          "Custom slug must be 3-32 characters using letters, numbers, hyphens, or underscores",
-      });
-      return z.NEVER;
-    }
-
-    if (RESERVED_SLUGS.has(trimmed.toLowerCase())) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "This custom slug is reserved",
-      });
-      return z.NEVER;
-    }
-
-    return trimmed;
   });
 
 const expiresAtSchema = z

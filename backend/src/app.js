@@ -12,6 +12,7 @@ import { NotFoundError } from "./utils/appError.js";
 export function createApp() {
   const app = express();
 
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -42,6 +43,12 @@ export function createApp() {
 
   app.use("/api/auth", authRoutes);
   app.use("/api/user", userRoutes);
+  app.use("/api", (req, _res, next) => {
+    if (req.method === "POST" && req.path === "/create") {
+      return next();
+    }
+    return next(new NotFoundError("Route not found"));
+  });
   app.use("/", shortUrlRoutes);
 
   app.use((_req, _res, next) => {

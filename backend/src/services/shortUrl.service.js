@@ -3,13 +3,11 @@ import {
   getCustomSlug,
   saveShortUrl,
 } from "../dao/shortUrl.dao.js";
-import { AppError, BadRequestError, ConflictError, NotFoundError } from "../utils/appError.js";
+import { AppError, ConflictError, NotFoundError } from "../utils/appError.js";
 import { generateNanoId } from "../utils/generateNanoId.js";
-import { validateTargetUrl } from "../utils/urlValidator.js";
+import { validateCustomSlug, validateTargetUrl } from "../utils/urlValidator.js";
 
 const MAX_NANOID_RETRIES = 3;
-const CUSTOM_SLUG_REGEX = /^[a-zA-Z0-9_-]{3,32}$/;
-const RESERVED_SLUGS = new Set(["api", "health", "auth", "dashboard", "analytics"]);
 
 async function saveWithAutoNanoId({ fullUrl, userId = null, expiresAt = null }) {
   for (let attempt = 1; attempt <= MAX_NANOID_RETRIES; attempt++) {
@@ -40,24 +38,10 @@ export async function createShortUrlWithoutUser(url, expiresAt = null) {
 
 export async function createShortUrlWithUser(url, userId, slug = null, expiresAt = null) {
   const fullUrl = validateTargetUrl(url);
+  const normalizedSlug = validateCustomSlug(slug);
 
-  if (slug !== undefined && slug !== null && typeof slug !== "string") {
-    throw new BadRequestError("Custom slug must be a string");
-  }
-
-  const normalizedSlug = typeof slug === "string" ? slug.trim() : "";
   if (!normalizedSlug) {
     return saveWithAutoNanoId({ fullUrl, userId, expiresAt });
-  }
-
-  if (!CUSTOM_SLUG_REGEX.test(normalizedSlug)) {
-    throw new BadRequestError(
-      "Custom slug must be 3-32 characters using letters, numbers, hyphens, or underscores"
-    );
-  }
-
-  if (RESERVED_SLUGS.has(normalizedSlug.toLowerCase())) {
-    throw new BadRequestError("This custom slug is reserved");
   }
 
   const existing = await getCustomSlug(normalizedSlug);
