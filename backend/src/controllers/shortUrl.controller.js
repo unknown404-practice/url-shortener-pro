@@ -1,10 +1,14 @@
 import { env } from "../config/env.js";
-import { createShortUrlWithoutUser, resolveShortUrl } from "../services/shortUrl.service.js";
+import {
+  createShortUrlWithoutUser,
+  createShortUrlWithUser,
+  resolveShortUrl,
+} from "../services/shortUrl.service.js";
 import { BadRequestError } from "../utils/appError.js";
 import { wrapAsync } from "../utils/wrapAsync.js";
 
 export const createShortUrl = wrapAsync(async (req, res) => {
-  const { url, expiresAt } = req.body ?? {};
+  const { url, slug, expiresAt } = req.body ?? {};
   let parsedExpiresAt = null;
 
   if (expiresAt !== undefined && expiresAt !== null && expiresAt !== "") {
@@ -17,7 +21,9 @@ export const createShortUrl = wrapAsync(async (req, res) => {
     }
   }
 
-  const created = await createShortUrlWithoutUser(url, parsedExpiresAt);
+  const created = req.user
+    ? await createShortUrlWithUser(url, req.user._id, slug, parsedExpiresAt)
+    : await createShortUrlWithoutUser(url, parsedExpiresAt);
 
   res.status(201).json({
     shortUrl: `${env.APP_URL}/${created.short_url}`,

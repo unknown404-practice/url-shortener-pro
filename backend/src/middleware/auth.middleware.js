@@ -4,33 +4,35 @@ import { UnauthorizedError } from "../utils/appError.js";
 import { verifyToken } from "../utils/jwt.js";
 import { wrapAsync } from "../utils/wrapAsync.js";
 
-export const authMiddleware = wrapAsync(async (req, _res, next) => {
+export async function resolveUserFromCookie(req) {
   const token = req.cookies?.[ACCESS_TOKEN_COOKIE_NAME];
   if (!token) {
-    throw new UnauthorizedError("Unauthorized");
+    return null;
   }
 
   let decoded;
   try {
     decoded = verifyToken(token);
   } catch {
-    throw new UnauthorizedError("Unauthorized");
+    return null;
   }
 
   if (typeof decoded?.id !== "string" || !decoded.id) {
-    throw new UnauthorizedError("Unauthorized");
+    return null;
   }
 
-  let user;
   try {
-    user = await findUserById(decoded.id);
+    return await findUserById(decoded.id);
   } catch (err) {
     if (err?.name === "CastError") {
-      throw new UnauthorizedError("Unauthorized");
+      return null;
     }
     throw err;
   }
+}
 
+export const authMiddleware = wrapAsync(async (req, _res, next) => {
+  const user = await resolveUserFromCookie(req);
   if (!user) {
     throw new UnauthorizedError("Unauthorized");
   }

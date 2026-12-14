@@ -23,7 +23,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: `npm test` confirms `httpOnly` cookie set on register/login, cleared on logout, and email enumeration blocked
   - Commit: `feat(day-3): add stateless JWT cookie authentication endpoints and tests`
 
-- [ ] **Day 4 (Dec 14) — Auth Middleware, Custom Slugs & User URLs**
+- [x] **Day 4 (Dec 14) — Auth Middleware, Custom Slugs & User URLs**
   - Deliverables: `auth.middleware.js` (strict) & `attachUser.js` (optional), authenticated custom slug creation (`409` on duplicate; ignored when unauthenticated), `GET /api/user/urls`
   - Verification Gate: `npm test` confirms authenticated custom slug succeeds, duplicate returns `409`, unauthenticated custom slug falls back to NanoID
   - Commit: `feat(day-4): add auth/attachUser middlewares, custom slugs, and user URLs endpoint`
