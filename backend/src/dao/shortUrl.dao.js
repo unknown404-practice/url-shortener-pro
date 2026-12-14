@@ -36,6 +36,19 @@ export async function findActiveAndIncrementClicks(shortUrl) {
   );
 }
 
+export async function incrementClicksById(id) {
+  const now = new Date();
+  return ShortUrl.findOneAndUpdate(
+    {
+      _id: id,
+      isActive: true,
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+    },
+    { $inc: { clicks: 1 } },
+    { new: true }
+  );
+}
+
 export async function getCustomSlug(slug) {
   return ShortUrl.findOne({ short_url: slug });
 }

@@ -1,6 +1,12 @@
 import {
+  deleteCachedShortUrl,
+  getCachedShortUrl,
+  setCachedShortUrl,
+} from "../config/redis.config.js";
+import {
   findActiveAndIncrementClicks,
   getCustomSlug,
+  incrementClicksById,
   saveShortUrl,
 } from "../dao/shortUrl.dao.js";
 import { AppError, ConflictError, NotFoundError } from "../utils/appError.js";
@@ -65,11 +71,35 @@ export async function createShortUrlWithUser(url, userId, slug = null, expiresAt
 }
 
 export async function resolveShortUrl(shortUrl) {
+  const cached = await getCachedShortUrl(shortUrl);
+  if (cached) {
+    const isExpired = cached.expiresAt && new Date(cached.expiresAt) <= new Date();
+    if (!cached.isActive || isExpired) {
+      await deleteCachedShortUrl(shortUrl);
+      throw new NotFoundError("Short URL not found");
+    }
+
+    const updated = await incrementClicksById(cached.id);
+    if (!updated) {
+      await deleteCachedShortUrl(shortUrl);
+      throw new NotFoundError("Short URL not found");
+    }
+
+    return cached.full_url;
+  }
+
   const urlDoc = await findActiveAndIncrementClicks(shortUrl);
 
   if (!urlDoc) {
     throw new NotFoundError("Short URL not found");
   }
+
+  await setCachedShortUrl(shortUrl, {
+    id: urlDoc._id.toString(),
+    full_url: urlDoc.full_url,
+    expiresAt: urlDoc.expiresAt,
+    isActive: urlDoc.isActive,
+  });
 
   return urlDoc.full_url;
 }

@@ -1,5 +1,6 @@
 import { env } from "./config/env.js";
 import { connectMongo, disconnectMongo } from "./config/mongo.config.js";
+import { disconnectRedis } from "./config/redis.config.js";
 import app from "./app.js";
 
 let server;
@@ -23,7 +24,7 @@ async function shutdown(signal) {
       server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
     }
-    await disconnectMongo();
+    await Promise.all([disconnectMongo(), disconnectRedis()]);
   } catch (error) {
     console.error("Error during shutdown:", error);
     process.exit(1);

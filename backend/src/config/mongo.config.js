@@ -20,7 +20,9 @@ export async function connectMongo(retries = MAX_RETRIES) {
 
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      const conn = await mongoose.connect(env.MONGO_URI);
+      const conn = await mongoose.connect(env.MONGO_URI, {
+        serverSelectionTimeoutMS: 5000,
+      });
       console.log(`MongoDB connected: ${conn.connection.host}`);
       return conn;
     } catch (error) {

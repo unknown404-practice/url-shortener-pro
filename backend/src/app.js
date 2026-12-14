@@ -54,7 +54,8 @@ export function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/user", userRoutes);
   app.use("/api", (req, _res, next) => {
-    if (req.method === "POST" && req.path === "/create") {
+    const normalizedPath = req.path.replace(/\/+$/, "");
+    if (req.method === "POST" && normalizedPath === "/create") {
       return next();
     }
     return next(new NotFoundError("Route not found"));

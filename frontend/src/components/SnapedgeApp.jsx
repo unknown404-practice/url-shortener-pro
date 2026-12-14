@@ -159,12 +159,13 @@ export default function SnapedgeApp() {
   const [navOpen, setNavOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
-  const timersRef = useRef([]);
+  const timersRef = useRef(new Set());
 
   useEffect(() => {
     const timers = timersRef.current;
     return () => {
       timers.forEach((id) => clearTimeout(id));
+      timers.clear();
     };
   }, []);
 
@@ -172,12 +173,25 @@ export default function SnapedgeApp() {
   const queryClient = useQueryClient();
   const { user, isAuthenticated } = useSelector((state) => state.auth);
 
-  const { data: userUrls = [] } = useQuery({
+  const {
+    data: userUrls = [],
+    isError: userUrlsError,
+    error: userUrlsErrorObj,
+  } = useQuery({
     queryKey: ["userUrls"],
     queryFn: getAllUserUrls,
     enabled: isAuthenticated,
     refetchInterval: 30_000,
+    retry: (failureCount, err) => err?.status !== 401 && failureCount < 1,
   });
+
+  useEffect(() => {
+    if (isAuthenticated && userUrlsError && userUrlsErrorObj?.status === 401) {
+      dispatch(logout());
+      queryClient.removeQueries({ queryKey: ["currentUser"] });
+      queryClient.removeQueries({ queryKey: ["userUrls"] });
+    }
+  }, [isAuthenticated, userUrlsError, userUrlsErrorObj, dispatch, queryClient]);
 
   const links = useMemo(() => {
     if (isAuthenticated) {
@@ -190,17 +204,27 @@ export default function SnapedgeApp() {
     const id = ++toastId.current;
     setToasts((t) => [...t, { id, kind, title, message }]);
     const timer = setTimeout(() => {
+      timersRef.current.delete(timer);
       setToasts((t) => t.filter((x) => x.id !== id));
     }, 4600);
-    timersRef.current.push(timer);
+    timersRef.current.add(timer);
   }, []);
 
+  const notFoundSlugRef = useRef(
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const val = params.get("notfound");
+      if (val) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+      return val;
+    })()
+  );
+
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const notfound = params.get("notfound");
-    if (notfound) {
-      pushToast("error", "Edge not found", `No link is registered for /${notfound.slice(0, 64)}.`);
-      window.history.replaceState({}, "", window.location.pathname);
+    if (notFoundSlugRef.current) {
+      const slugVal = notFoundSlugRef.current;
+      pushToast("error", "Edge not found", `No link is registered for /${slugVal.slice(0, 64)}.`);
     }
   }, [pushToast]);
 
@@ -217,18 +241,31 @@ export default function SnapedgeApp() {
   const copyText = useCallback(
     async (text) => {
       try {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error("Clipboard API unavailable");
+        }
         await navigator.clipboard.writeText(text);
+        pushToast("success", "Copied to clipboard", text);
       } catch {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
+        let copied = false;
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand("copy");
+          document.body.removeChild(ta);
+        } catch {
+          copied = false;
+        }
+        if (copied) {
+          pushToast("success", "Copied to clipboard", text);
+        } else {
+          pushToast("error", "Copy failed", "Copy the link manually from the terminal.");
+        }
       }
-      pushToast("success", "Copied to clipboard", text);
     },
     [pushToast]
   );
@@ -290,9 +327,10 @@ export default function SnapedgeApp() {
   function handleRedirectClick(code) {
     if (isAuthenticated) {
       const timer = setTimeout(() => {
+        timersRef.current.delete(timer);
         queryClient.invalidateQueries({ queryKey: ["userUrls"] });
       }, 700);
-      timersRef.current.push(timer);
+      timersRef.current.add(timer);
     } else {
       setSessionLinks((prev) =>
         prev.map((item) => (item.code === code ? { ...item, clicks: item.clicks + 1 } : item))
@@ -323,6 +361,7 @@ export default function SnapedgeApp() {
     } catch {
       /* clear client state regardless */
     }
+    setResult(null);
     dispatch(logout());
     queryClient.removeQueries({ queryKey: ["currentUser"] });
     queryClient.removeQueries({ queryKey: ["userUrls"] });
@@ -653,7 +692,14 @@ export default function SnapedgeApp() {
             <h2 className="cyber-heading cyber-font-display cyber-text-center cyber-mb-lg">
               Live link registry
             </h2>
-            {links.length === 0 ? (
+            {isAuthenticated && userUrlsError ? (
+              <div className="cyber-alert cyber-alert--error" role="alert">
+                <div className="cyber-alert__body">
+                  <span className="cyber-alert__title">Registry sync failed</span>
+                  {userUrlsErrorObj?.message || "Could not load your saved links. Try refreshing."}
+                </div>
+              </div>
+            ) : links.length === 0 ? (
               <div className="cyber-alert cyber-alert--info" role="status">
                 <div className="cyber-alert__body">
                   <span className="cyber-alert__title">Registry empty</span>

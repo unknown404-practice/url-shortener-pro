@@ -5,6 +5,7 @@ import { errorHandler } from "../src/middleware/errorHandler.js";
 let app;
 let connectMongo;
 let disconnectMongo;
+let disconnectRedis;
 let ShortUrl;
 
 beforeAll(async () => {
@@ -16,6 +17,9 @@ beforeAll(async () => {
   connectMongo = mongoMod.connectMongo;
   disconnectMongo = mongoMod.disconnectMongo;
   await connectMongo();
+
+  const redisMod = await import("../src/config/redis.config.js");
+  disconnectRedis = redisMod.disconnectRedis;
 
   const modelMod = await import("../src/models/shortUrl.model.js");
   ShortUrl = modelMod.ShortUrl;
@@ -31,6 +35,9 @@ beforeEach(async () => {
 afterAll(async () => {
   if (ShortUrl) {
     await ShortUrl.deleteMany({});
+  }
+  if (disconnectRedis) {
+    await disconnectRedis();
   }
   if (disconnectMongo) {
     await disconnectMongo();
@@ -188,5 +195,22 @@ describe("ShortUrl API", () => {
     expect(res.headers["x-powered-by"]).toBeUndefined();
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
     expect(res.headers["x-frame-options"]).toBe("DENY");
+  });
+
+  it("POST /api/create/ with trailing slash creates a short URL and Redis helpers fail open", async () => {
+    const res = await request(app)
+      .post("/api/create/")
+      .send({ url: "https://example.com/trailing-slash" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.full_url).toBe("https://example.com/trailing-slash");
+
+    const { getCachedShortUrl, setCachedShortUrl, deleteCachedShortUrl } = await import(
+      "../src/config/redis.config.js"
+    );
+    await expect(setCachedShortUrl("test-slug", { full_url: "https://example.com" })).resolves.toBeUndefined();
+    const cached = await getCachedShortUrl("non-existent-key-12345");
+    expect(cached).toBeNull();
+    await expect(deleteCachedShortUrl("test-slug")).resolves.toBeUndefined();
   });
 });
