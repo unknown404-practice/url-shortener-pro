@@ -18,5 +18,5 @@ export async function createUser({ name, email, password }) {
 }
 
 export async function getAllUserUrls(userId) {
-  return ShortUrl.find({ user: userId }).sort({ createdAt: -1 });
+  return ShortUrl.find({ user: userId }).sort({ createdAt: -1 }).lean();
 }

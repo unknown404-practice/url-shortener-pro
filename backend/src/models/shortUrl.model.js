@@ -40,5 +40,6 @@ const shortUrlSchema = new mongoose.Schema(
 );
 
 shortUrlSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+shortUrlSchema.index({ user: 1, createdAt: -1 });
 
 export const ShortUrl = mongoose.model("ShortUrl", shortUrlSchema);

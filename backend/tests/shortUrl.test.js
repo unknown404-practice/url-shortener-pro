@@ -139,6 +139,14 @@ describe("ShortUrl API", () => {
       .send({ url: "https://example.com", expiresAt: new Date(Date.now() - 60_000).toISOString() });
     expect(pastDateRes.status).toBe(400);
     expect(pastDateRes.body.message).toBe("expiresAt must be in the future");
+
+    for (const badType of [true, 9999999999999, ["2035-01-01"], { date: "2035-01-01" }]) {
+      const typeRes = await request(app)
+        .post("/api/create")
+        .send({ url: "https://example.com", expiresAt: badType });
+      expect(typeRes.status).toBe(400);
+      expect(typeRes.body.message).toBe("Invalid expiresAt date");
+    }
   });
 
   it("unknown multi-segment routes return JSON 404", async () => {

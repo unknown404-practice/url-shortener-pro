@@ -3,7 +3,7 @@ import {
   getCustomSlug,
   saveShortUrl,
 } from "../dao/shortUrl.dao.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../utils/appError.js";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "../utils/appError.js";
 import { generateNanoId } from "../utils/generateNanoId.js";
 import { validateTargetUrl } from "../utils/urlValidator.js";
 
@@ -24,6 +24,9 @@ async function saveWithAutoNanoId({ fullUrl, userId = null, expiresAt = null }) 
     } catch (err) {
       if (err?.code === 11000 && attempt < MAX_NANOID_RETRIES) {
         continue;
+      }
+      if (err?.code === 11000) {
+        throw new AppError("Could not generate a unique short URL, please try again", 503);
       }
       throw err;
     }

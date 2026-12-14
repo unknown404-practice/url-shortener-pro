@@ -12,6 +12,9 @@ export const createShortUrl = wrapAsync(async (req, res) => {
   let parsedExpiresAt = null;
 
   if (expiresAt !== undefined && expiresAt !== null && expiresAt !== "") {
+    if (typeof expiresAt !== "string") {
+      throw new BadRequestError("Invalid expiresAt date");
+    }
     parsedExpiresAt = new Date(expiresAt);
     if (Number.isNaN(parsedExpiresAt.getTime())) {
       throw new BadRequestError("Invalid expiresAt date");

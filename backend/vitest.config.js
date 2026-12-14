@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     setupFiles: ["./tests/setup.js"],
     fileParallelism: false,
+    hookTimeout: 30000,
   },
 });

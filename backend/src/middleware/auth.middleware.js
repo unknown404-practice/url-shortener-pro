@@ -6,7 +6,7 @@ import { wrapAsync } from "../utils/wrapAsync.js";
 
 export async function resolveUserFromCookie(req) {
   const token = req.cookies?.[ACCESS_TOKEN_COOKIE_NAME];
-  if (!token) {
+  if (typeof token !== "string" || !token) {
     return null;
   }
 
