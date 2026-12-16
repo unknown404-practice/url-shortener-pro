@@ -11,6 +11,7 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import { createUrlRateLimiter } from "../middleware/rateLimiter.js";
 import { validate } from "../middleware/validate.js";
 import {
+  analyticsQuerySchema,
   createShortUrlSchema,
   shortUrlParamSchema,
   updateShortUrlSchema,
@@ -41,7 +42,7 @@ router.delete(
 router.get(
   "/api/urls/:id/analytics",
   authMiddleware,
-  validate({ params: urlIdParamSchema }),
+  validate({ params: urlIdParamSchema, query: analyticsQuerySchema }),
   getUrlAnalytics
 );
 router.get("/:shortUrl", validate({ params: shortUrlParamSchema }), redirectFromShortUrl);

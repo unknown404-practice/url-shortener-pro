@@ -37,10 +37,11 @@ function BreakdownCard({ title, items = [] }) {
 
 export default function AnalyticsPage() {
   const { urlId } = useParams({ strict: false });
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["urlAnalytics", urlId],
-    queryFn: () => getUrlAnalytics(urlId),
+    queryKey: ["urlAnalytics", urlId, timeZone],
+    queryFn: () => getUrlAnalytics(urlId, timeZone),
     enabled: Boolean(urlId),
     refetchInterval: 10_000,
   });
@@ -125,6 +126,7 @@ export default function AnalyticsPage() {
                 <div className="cyber-grid cyber-grid--auto-sm cyber-gap-md">
                   <BreakdownCard title="DEVICES" items={data.devices} />
                   <BreakdownCard title="BROWSERS" items={data.browsers} />
+                  <BreakdownCard title="OPERATING SYSTEMS" items={data.operatingSystems} />
                   <BreakdownCard title="TOP REFERRERS" items={data.referrers} />
                 </div>
               </div>

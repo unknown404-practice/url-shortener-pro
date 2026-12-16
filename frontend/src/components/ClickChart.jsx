@@ -46,6 +46,8 @@ export default function ClickChart({ data = [] }) {
             dataKey="clicks"
             stroke="#00f0ff"
             strokeWidth={2}
+            dot={{ r: 3, fill: "#00f0ff", strokeWidth: 0 }}
+            activeDot={{ r: 5, fill: "#00f0ff", stroke: "#0a0f18", strokeWidth: 2 }}
             fillOpacity={1}
             fill="url(#seClickGradient)"
           />

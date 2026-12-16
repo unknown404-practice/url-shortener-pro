@@ -22,7 +22,9 @@ export async function deleteShortUrl(id) {
   return data;
 }
 
-export async function getUrlAnalytics(id) {
-  const { data } = await axiosInstance.get(`/api/urls/${id}/analytics`);
+export async function getUrlAnalytics(id, tz) {
+  const { data } = await axiosInstance.get(`/api/urls/${id}/analytics`, {
+    params: tz ? { tz } : undefined,
+  });
   return data;
 }

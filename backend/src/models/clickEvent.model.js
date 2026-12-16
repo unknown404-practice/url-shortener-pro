@@ -9,6 +9,7 @@ const clickEventSchema = new mongoose.Schema({
   },
   timestamp: {
     type: Date,
+    required: true,
     default: Date.now,
   },
   referrer: {

@@ -56,11 +56,11 @@ function normalizeReferrer(rawReferrer) {
 }
 
 export function logClickAsync(urlId, { userAgent = "", referrer = "" } = {}) {
-  if (!urlId) return;
+  if (!urlId) return Promise.resolve(null);
   const { device, browser, os } = parseUserAgent(userAgent);
   const normalizedReferrer = normalizeReferrer(referrer);
 
-  void recordClickEvent({
+  return recordClickEvent({
     urlId,
     referrer: normalizedReferrer,
     device,
@@ -68,10 +68,11 @@ export function logClickAsync(urlId, { userAgent = "", referrer = "" } = {}) {
     os,
   }).catch((err) => {
     console.warn("Failed to record click event:", err?.message || err);
+    return null;
   });
 }
 
-export async function getUrlAnalyticsService(urlId, userId) {
+export async function getUrlAnalyticsService(urlId, userId, { timezone = "UTC" } = {}) {
   const urlDoc = await findUrlById(urlId);
   if (!urlDoc) {
     throw new NotFoundError("Short URL not found");
@@ -80,7 +81,7 @@ export async function getUrlAnalyticsService(urlId, userId) {
     throw new ForbiddenError("You do not have permission to view analytics for this link");
   }
 
-  const summary = await getUrlAnalyticsSummary(urlId);
+  const summary = await getUrlAnalyticsSummary(urlId, { timezone });
   return {
     ...summary,
     url: urlDoc,

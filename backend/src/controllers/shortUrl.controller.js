@@ -61,6 +61,8 @@ export const deleteShortUrl = wrapAsync(async (req, res) => {
 });
 
 export const getUrlAnalytics = wrapAsync(async (req, res) => {
-  const analytics = await getUrlAnalyticsService(req.params.id, req.user._id);
+  const analytics = await getUrlAnalyticsService(req.params.id, req.user._id, {
+    timezone: req.query?.tz || "UTC",
+  });
   res.status(200).json(analytics);
 });

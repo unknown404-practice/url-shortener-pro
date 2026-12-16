@@ -84,6 +84,28 @@ export const urlIdParamSchema = z.object({
     .regex(/^[a-fA-F0-9]{24}$/, "Invalid URL id"),
 });
 
+export const analyticsQuerySchema = z.object({
+  tz: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .transform((val, ctx) => {
+      if (!val) return "UTC";
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: val });
+        return val;
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Invalid timezone",
+        });
+        return z.NEVER;
+      }
+    }),
+});
+
 const updateExpiresAtSchema = z
   .any()
   .optional()
