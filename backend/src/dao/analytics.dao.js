@@ -28,6 +28,18 @@ function resolveSafeTimezone(timezone = "UTC") {
   }
 }
 
+function buildBreakdownFacet(field, limit = null) {
+  const stages = [
+    { $group: { _id: `$${field}`, count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+  ];
+  if (limit) {
+    stages.push({ $limit: limit });
+  }
+  stages.push({ $project: { _id: 0, name: "$_id", count: 1 } });
+  return stages;
+}
+
 export async function getUrlAnalyticsSummary(urlId, { timezone = "UTC" } = {}) {
   const objectId = new mongoose.Types.ObjectId(urlId);
   const safeTimezone = resolveSafeTimezone(timezone);
@@ -54,27 +66,10 @@ export async function getUrlAnalyticsSummary(urlId, { timezone = "UTC" } = {}) {
           { $sort: { _id: 1 } },
           { $project: { _id: 0, date: "$_id", clicks: 1 } },
         ],
-        devices: [
-          { $group: { _id: "$device", count: { $sum: 1 } } },
-          { $sort: { count: -1, _id: 1 } },
-          { $project: { _id: 0, name: "$_id", count: 1 } },
-        ],
-        browsers: [
-          { $group: { _id: "$browser", count: { $sum: 1 } } },
-          { $sort: { count: -1, _id: 1 } },
-          { $project: { _id: 0, name: "$_id", count: 1 } },
-        ],
-        operatingSystems: [
-          { $group: { _id: "$os", count: { $sum: 1 } } },
-          { $sort: { count: -1, _id: 1 } },
-          { $project: { _id: 0, name: "$_id", count: 1 } },
-        ],
-        referrers: [
-          { $group: { _id: "$referrer", count: { $sum: 1 } } },
-          { $sort: { count: -1, _id: 1 } },
-          { $limit: 10 },
-          { $project: { _id: 0, name: "$_id", count: 1 } },
-        ],
+        devices: buildBreakdownFacet("device"),
+        browsers: buildBreakdownFacet("browser"),
+        operatingSystems: buildBreakdownFacet("os"),
+        referrers: buildBreakdownFacet("referrer", 10),
       },
     },
   ]);
