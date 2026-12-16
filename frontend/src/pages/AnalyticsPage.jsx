@@ -8,11 +8,11 @@ function BreakdownCard({ title, items = [] }) {
   const total = items.reduce((sum, item) => sum + item.count, 0);
 
   return (
-    <article className="cyber-card">
+    <article className="cyber-card se-telemetry-card">
       <div className="cyber-card__header">
         <span className="cyber-card__title">{title}</span>
       </div>
-      <div className="cyber-card__body cyber-flex cyber-flex-col cyber-gap-sm">
+      <div className="cyber-card__body cyber-flex cyber-flex-col cyber-gap-sm se-telemetry-card__body">
         {items.length === 0 ? (
           <p className="cyber-text-muted" style={{ margin: 0 }}>
             No telemetry recorded yet.
@@ -21,9 +21,9 @@ function BreakdownCard({ title, items = [] }) {
           items.map((item) => {
             const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
             return (
-              <div key={item.name} className="cyber-flex cyber-items-center cyber-justify-between cyber-gap-sm">
-                <span className="cyber-font-mono">{item.name}</span>
-                <span className="cyber-badge cyber-badge--cyan cyber-badge--sm">
+              <div key={item.name} className="se-telemetry-row">
+                <span className="cyber-font-mono se-word-break">{item.name}</span>
+                <span className="cyber-badge cyber-badge--cyan cyber-badge--sm se-telemetry-badge">
                   {item.count} ({pct}%)
                 </span>
               </div>
@@ -123,7 +123,7 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
 
-                <div className="cyber-grid cyber-grid--auto-sm cyber-gap-md">
+                <div className="se-telemetry-grid">
                   <BreakdownCard title="DEVICES" items={data.devices} />
                   <BreakdownCard title="BROWSERS" items={data.browsers} />
                   <BreakdownCard title="OPERATING SYSTEMS" items={data.operatingSystems} />

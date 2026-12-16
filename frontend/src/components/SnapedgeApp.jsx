@@ -884,37 +884,39 @@ export default function SnapedgeApp() {
 
       {/* ============ FOOTER ============ */}
       <footer className="se-footer">
-        <div className="se-container cyber-flex cyber-flex-wrap cyber-items-center cyber-justify-between cyber-gap-md">
-          <div>
-            <p className="cyber-font-display cyber-text-glow" style={{ margin: 0 }}>
-              SNAP//EDGE
-            </p>
-            <p className="cyber-text-muted" style={{ margin: 0 }}>
-              Razor-short links for every screen in the world.
-            </p>
+        <div className="se-container se-footer__inner">
+          <div className="se-footer__top">
+            <div className="se-footer__brand">
+              <p className="cyber-font-display cyber-text-glow" style={{ margin: 0 }}>
+                SNAP//EDGE
+              </p>
+              <p className="cyber-text-muted" style={{ margin: 0 }}>
+                Razor-short links for every screen in the world.
+              </p>
+            </div>
+            <nav className="se-footer__links" aria-label="Footer navigation">
+              <a className="cyber-nav__link" href="#shorten">
+                Shorten
+              </a>
+              <a className="cyber-nav__link" href="#features">
+                Features
+              </a>
+              <a className="cyber-nav__link" href="#devices">
+                Devices
+              </a>
+              <a
+                className="cyber-btn cyber-btn--sm cyber-btn--ghost se-footer__github"
+                href="https://github.com/unknown404-practice/url-shortener-pro"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="View source code on GitHub"
+              >
+                <IconGithub size={16} /> GitHub
+              </a>
+            </nav>
           </div>
-          <div className="cyber-flex cyber-flex-wrap cyber-gap-sm">
-            <a className="cyber-nav__link" href="#shorten">
-              Shorten
-            </a>
-            <a className="cyber-nav__link" href="#features">
-              Features
-            </a>
-            <a className="cyber-nav__link" href="#devices">
-              Devices
-            </a>
-          </div>
-          <div className="cyber-flex cyber-flex-wrap cyber-items-center cyber-gap-sm">
-            <a
-              className="cyber-btn cyber-btn--sm cyber-btn--ghost"
-              href="https://github.com/unknown404-practice/url-shortener-pro"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="View source code on GitHub"
-            >
-              <IconGithub size={16} /> GitHub
-            </a>
-            <p className="cyber-text-muted cyber-font-mono" style={{ margin: 0 }}>
+          <div className="se-footer__bottom">
+            <p className="cyber-text-muted cyber-font-mono se-footer__copy" style={{ margin: 0 }}>
               © 2026 SnapEdge
             </p>
           </div>

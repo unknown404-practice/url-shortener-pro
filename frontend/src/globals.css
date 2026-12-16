@@ -151,6 +151,114 @@ html {
   margin-top: var(--space-3xl);
 }
 
+.se-footer__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.se-footer__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-lg);
+}
+
+.se-footer__brand {
+  min-width: 0;
+}
+
+.se-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.se-footer__github {
+  white-space: nowrap;
+}
+
+.se-footer__bottom {
+  width: 100%;
+  padding-top: var(--space-md);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.se-footer__copy {
+  text-align: center;
+  font-size: clamp(0.8rem, 1.8vw, 0.9rem);
+}
+
+@media (width <= 640px) {
+  .se-footer {
+    padding-block: var(--space-lg);
+  }
+
+  .se-footer__top {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .se-footer__links {
+    justify-content: center;
+  }
+}
+
+/* ---------- Telemetry grid & square breakdown cards ---------- */
+.se-telemetry-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+
+.se-telemetry-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 11rem;
+}
+
+.se-telemetry-card__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.se-telemetry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.se-telemetry-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (width >= 640px) {
+  .se-telemetry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .se-telemetry-card {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+@media (width >= 1100px) {
+  .se-telemetry-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* ---------- Accessibility / touch ---------- */
 .se-icon-btn {
   display: inline-flex;
