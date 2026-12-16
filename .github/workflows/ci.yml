@@ -64,6 +64,7 @@ jobs:
         env:
           NODE_ENV: test
           MONGO_URI: mongodb://localhost:27017/url_shortener_test
+          REDIS_URL: redis://localhost:6379
           JWT_SECRET: ci_test_jwt_secret_key_at_least_16_chars
         run: npm test
 

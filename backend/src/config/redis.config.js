@@ -5,6 +5,7 @@ const SHORT_URL_PREFIX = env.NODE_ENV === "test" ? "test:shorturl:" : "shorturl:
 const DEFAULT_TTL_SECONDS = 3600;
 
 let redisClient = null;
+let connectPromise = null;
 let warningLogged = false;
 
 export function logRedisWarning(context, err) {
@@ -46,9 +47,21 @@ export async function ensureConnected(client) {
   if (client.status === "ready") {
     return true;
   }
+  if (connectPromise) {
+    return connectPromise;
+  }
   if (client.status === "wait") {
-    await client.connect();
-    return client.status === "ready";
+    connectPromise = client
+      .connect()
+      .then(() => client.status === "ready")
+      .catch((err) => {
+        logRedisWarning("connect", err);
+        return false;
+      })
+      .finally(() => {
+        connectPromise = null;
+      });
+    return connectPromise;
   }
   return false;
 }
@@ -78,7 +91,7 @@ export async function setCachedShortUrl(slug, payload) {
     let ttlSeconds = DEFAULT_TTL_SECONDS;
     if (payload.expiresAt) {
       const remainingSeconds = Math.floor((new Date(payload.expiresAt).getTime() - Date.now()) / 1000);
-      if (remainingSeconds <= 0) {
+      if (!Number.isFinite(remainingSeconds) || remainingSeconds <= 0) {
         return;
       }
       ttlSeconds = Math.min(DEFAULT_TTL_SECONDS, remainingSeconds);
@@ -103,6 +116,7 @@ export async function deleteCachedShortUrl(slug) {
 }
 
 export async function disconnectRedis() {
+  connectPromise = null;
   if (!redisClient) return;
   try {
     if (redisClient.status === "ready" || redisClient.status === "connecting") {

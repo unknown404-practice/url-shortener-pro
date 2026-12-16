@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vites
 import request from "supertest";
 import app from "../src/app.js";
 import { connectMongo, disconnectMongo } from "../src/config/mongo.config.js";
-import { disconnectRedis, getRedisClient } from "../src/config/redis.config.js";
+import { disconnectRedis, ensureConnected, getRedisClient } from "../src/config/redis.config.js";
 import * as shortUrlDao from "../src/dao/shortUrl.dao.js";
 import { ShortUrl } from "../src/models/shortUrl.model.js";
 import { getCachedUrl, invalidateCachedUrl, setCachedUrl } from "../src/services/cache.service.js";
@@ -138,5 +138,74 @@ describe("Day 9: Redis LFU Cache-Aside & Sliding-Window Rate Limiter", () => {
       .send({ email: "nonexistent@example.com", password: "password123" });
     expect(authBlocked.status).toBe(429);
     expect(authBlocked.headers["retry-after"]).toBeDefined();
+  });
+
+  it("deduplicates concurrent ensureConnected calls on cold start", async () => {
+    await disconnectRedis();
+    const client = getRedisClient();
+    const [r1, r2, r3] = await Promise.all([
+      ensureConnected(client),
+      ensureConnected(client),
+      ensureConnected(client),
+    ]);
+    expect(r1).toBe(true);
+    expect(r2).toBe(true);
+    expect(r3).toBe(true);
+  });
+
+  it("evicts expired, inactive, or malformed cached entries and falls back safely", async () => {
+    const redis = getRedisClient();
+    await ensureConnected(redis);
+    await redis.set(
+      "test:shorturl:expiredslug",
+      JSON.stringify({
+        id: "507f1f77bcf86cd799439011",
+        full_url: "https://example.com/expired",
+        expiresAt: new Date(Date.now() - 10_000).toISOString(),
+        isActive: true,
+      }),
+      "EX",
+      60
+    );
+
+    const expiredRes = await request(app).get("/expiredslug");
+    expect(expiredRes.status).toBe(404);
+    expect(await getCachedUrl("expiredslug")).toBeNull();
+
+    await ShortUrl.create({
+      full_url: "https://example.com/rehydrated",
+      short_url: "badidslug",
+    });
+    await setCachedUrl("badidslug", {
+      id: "not-a-valid-object-id",
+      full_url: "https://example.com/stale",
+      expiresAt: null,
+      isActive: true,
+    });
+
+    const recoveredRes = await request(app).get("/badidslug");
+    expect(recoveredRes.status).toBe(302);
+    expect(recoveredRes.headers.location).toBe("https://example.com/rehydrated");
+  });
+
+  it("fails open in rate limiter when Redis pipeline errors", async () => {
+    const redis = getRedisClient();
+    const multiSpy = vi.spyOn(redis, "multi").mockImplementationOnce(() => ({
+      zremrangebyscore() { return this; },
+      zadd() { return this; },
+      zcard() { return this; },
+      zrange() { return this; },
+      pexpire() { return this; },
+      exec: async () => [[new Error("Redis pipeline failure"), null]],
+    }));
+
+    const res = await request(app)
+      .post("/api/create")
+      .set("x-enable-rate-limit", "true")
+      .set("x-test-rate-limit-max", "1")
+      .send({ url: "https://example.com/rl-failopen" });
+
+    expect(res.status).toBe(201);
+    multiSpy.mockRestore();
   });
 });

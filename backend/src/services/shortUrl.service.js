@@ -79,12 +79,14 @@ export async function resolveShortUrl(shortUrl) {
       throw new NotFoundError("Short URL not found");
     }
 
-    const updated = await incrementClicksById(cached.id);
-    if (updated) {
-      return cached.full_url;
+    if (/^[a-f\d]{24}$/i.test(String(cached.id))) {
+      const updated = await incrementClicksById(cached.id);
+      if (updated) {
+        return cached.full_url;
+      }
     }
 
-    // Cache entry is stale (e.g. document deleted/recreated); evict and fall back to MongoDB.
+    // Cache entry is stale or malformed; evict and fall back to MongoDB.
     await invalidateCachedUrl(shortUrl);
   }
 

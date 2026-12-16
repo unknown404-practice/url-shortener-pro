@@ -20,10 +20,13 @@ export function createRateLimiter({
       return next();
     }
 
-    const effectiveMax =
-      env.NODE_ENV === "test" && req.headers["x-test-rate-limit-max"]
-        ? Math.max(1, Number(req.headers["x-test-rate-limit-max"]) || maxRequests)
-        : maxRequests;
+    let effectiveMax = maxRequests;
+    if (env.NODE_ENV === "test" && req.headers["x-test-rate-limit-max"] !== undefined) {
+      const parsedMax = Number(req.headers["x-test-rate-limit-max"]);
+      if (Number.isFinite(parsedMax)) {
+        effectiveMax = Math.max(1, Math.floor(parsedMax));
+      }
+    }
 
     try {
       const client = getRedisClient();
@@ -42,12 +45,22 @@ export function createRateLimiter({
         .zremrangebyscore(key, 0, windowStart)
         .zadd(key, now, member)
         .zcard(key)
+        .zrange(key, 0, 0, "WITHSCORES")
         .pexpire(key, windowMs)
         .exec();
 
-      const count = Number(results?.[2]?.[1] ?? 0);
+      if (!results || results.some(([err]) => Boolean(err))) {
+        const pipelineErr = results?.find(([err]) => Boolean(err))?.[0];
+        logRedisWarning("rateLimiter", pipelineErr || new Error("Redis multi() aborted"));
+        return next();
+      }
+
+      const count = Number(results[2]?.[1] ?? 0);
       const remaining = Math.max(0, effectiveMax - count);
-      const resetSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+      const oldestScore = Number(results[3]?.[1]?.[1]);
+      const resetSeconds = Number.isFinite(oldestScore)
+        ? Math.max(1, Math.ceil((oldestScore + windowMs - now) / 1000))
+        : Math.max(1, Math.ceil(windowMs / 1000));
 
       res.setHeader("X-RateLimit-Limit", String(effectiveMax));
       res.setHeader("X-RateLimit-Remaining", String(remaining));
