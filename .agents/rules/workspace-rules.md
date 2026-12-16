@@ -23,6 +23,7 @@
 - Use TanStack Query for all server data. Invalidate `['userUrls']` immediately after creating, updating, or deleting a URL.
 - Use Redux Toolkit (`store/slice/authSlice.js`) strictly for global auth state (`user`, `isAuthenticated`).
 - Implement persistent auth in `beforeLoad` via `queryClient.ensureQueryData({ queryKey: ['currentUser'], queryFn: getCurrentUser })`.
+- Always `.trim()` URL/URI environment variables (`import.meta.env.VITE_API_URL` in `axiosInstance.js`, `MONGO_URI`/`REDIS_URL`/`APP_URL`/`FRONTEND_URL` in `env.js`) before constructing `URL` instances or HTTP clients, to prevent `cmd.exe` trailing-space `Invalid URL` failures.
 
 ## Verification Discipline
 - After creating or modifying any backend module, run `npm test` in `backend/`.
