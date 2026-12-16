@@ -328,6 +328,7 @@ export default function SnapedgeApp() {
       const timer = setTimeout(() => {
         timersRef.current.delete(timer);
         queryClient.invalidateQueries({ queryKey: ["userUrls"] });
+        queryClient.invalidateQueries({ queryKey: ["urlAnalytics"] });
       }, 700);
       timersRef.current.add(timer);
     } else {
@@ -607,7 +608,7 @@ export default function SnapedgeApp() {
                         className="cyber-btn cyber-btn--sm cyber-btn--ghost"
                         href={shortUrlOf(result.code)}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel="noopener"
                         onClick={() => handleRedirectClick(result.code)}
                       >
                         <IconExternal size={16} /> Test redirect
@@ -785,7 +786,7 @@ export default function SnapedgeApp() {
                               aria-label={`Open /${l.code} in a new tab`}
                               href={shortUrlOf(l.code)}
                               target="_blank"
-                              rel="noopener noreferrer"
+                              rel="noopener"
                               onClick={() => handleRedirectClick(l.code)}
                             >
                               <IconExternal size={16} />

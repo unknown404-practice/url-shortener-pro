@@ -42,6 +42,7 @@ export default function AnalyticsPage() {
     queryKey: ["urlAnalytics", urlId],
     queryFn: () => getUrlAnalytics(urlId),
     enabled: Boolean(urlId),
+    refetchInterval: 10_000,
   });
 
   return (
@@ -99,9 +100,15 @@ export default function AnalyticsPage() {
                         → {data.url?.full_url}
                       </p>
                     </div>
-                    <div className="cyber-stat cyber-stat--start cyber-stat--green">
-                      <span className="cyber-stat__value se-stat-value">{data.totalClicks}</span>
-                      <span className="cyber-stat__label">TRACKED CLICKS</span>
+                    <div className="cyber-flex cyber-gap-lg cyber-flex-wrap">
+                      <div className="cyber-stat cyber-stat--start cyber-stat--green">
+                        <span className="cyber-stat__value se-stat-value">{data.totalClicks}</span>
+                        <span className="cyber-stat__label">TRACKED CLICKS</span>
+                      </div>
+                      <div className="cyber-stat cyber-stat--start">
+                        <span className="cyber-stat__value se-stat-value">{data.url?.clicks ?? 0}</span>
+                        <span className="cyber-stat__label">LIFETIME CLICKS</span>
+                      </div>
                     </div>
                   </div>
                 </div>
