@@ -4,7 +4,11 @@ import { AppError, BadRequestError, ConflictError } from "../utils/appError.js";
 /**
  * Global Express error handler. Normalizes Mongoose and AppError instances into JSON.
  */
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, _req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
+
   let normalizedError = err;
 
   if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && err?.status === 400)) {

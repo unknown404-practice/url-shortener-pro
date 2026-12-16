@@ -213,15 +213,12 @@ export default function SnapedgeApp() {
 
   const [notFoundSlug] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    const val = params.get("notfound");
-    if (val) {
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-    return val;
+    return params.get("notfound");
   });
 
   useEffect(() => {
     if (notFoundSlug) {
+      window.history.replaceState({}, "", window.location.pathname);
       pushToast("error", "Edge not found", `No link is registered for /${notFoundSlug.slice(0, 64)}.`);
     }
   }, [notFoundSlug, pushToast]);

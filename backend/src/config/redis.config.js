@@ -120,16 +120,16 @@ export async function deleteCachedShortUrl(slug) {
 
 export async function disconnectRedis() {
   connectPromise = null;
-  if (!redisClient) return;
+  const client = redisClient;
+  redisClient = null;
+  if (!client) return;
   try {
-    if (redisClient.status === "ready" || redisClient.status === "connecting") {
-      await redisClient.quit();
+    if (client.status === "ready") {
+      await client.quit();
     } else {
-      redisClient.disconnect();
+      client.disconnect();
     }
   } catch {
-    redisClient.disconnect();
-  } finally {
-    redisClient = null;
+    client.disconnect();
   }
 }

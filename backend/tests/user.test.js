@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
 import app from "../src/app.js";
 import { connectMongo, disconnectMongo } from "../src/config/mongo.config.js";
+import { disconnectRedis } from "../src/config/redis.config.js";
 import { ShortUrl } from "../src/models/shortUrl.model.js";
 import { User } from "../src/models/user.model.js";
 import { signToken } from "../src/utils/jwt.js";
@@ -16,6 +17,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await Promise.all([ShortUrl.deleteMany({}), User.deleteMany({})]);
+  await disconnectRedis();
   await disconnectMongo();
 });
 
