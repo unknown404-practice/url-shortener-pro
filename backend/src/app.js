@@ -55,7 +55,10 @@ export function createApp() {
   app.use("/api/user", userRoutes);
   app.use("/api", (req, _res, next) => {
     const normalizedPath = req.path.replace(/\/+$/, "");
-    if (req.method === "POST" && normalizedPath === "/create") {
+    if (
+      (req.method === "POST" && normalizedPath === "/create") ||
+      normalizedPath.startsWith("/urls/")
+    ) {
       return next();
     }
     return next(new NotFoundError("Route not found"));

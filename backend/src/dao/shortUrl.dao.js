@@ -52,3 +52,15 @@ export async function incrementClicksById(id) {
 export async function getCustomSlug(slug) {
   return ShortUrl.findOne({ short_url: slug });
 }
+
+export async function findUrlById(id) {
+  return ShortUrl.findById(id);
+}
+
+export async function updateUrlById(id, updates) {
+  return ShortUrl.findByIdAndUpdate(id, { $set: updates }, { new: true });
+}
+
+export async function deleteUrlById(id) {
+  return ShortUrl.findByIdAndDelete(id);
+}

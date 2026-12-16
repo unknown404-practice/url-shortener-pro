@@ -15,9 +15,11 @@
     "@tanstack/react-router": "^1.114.3",
     "axios": "^1.8.4",
     "cybercore-css": "^0.4.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-redux": "^9.2.0"
+    "react-redux": "^9.2.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

@@ -61,12 +61,12 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: Cache HIT serves redirect without hitting MongoDB; stopping Redis degrades gracefully to MongoDB; burst requests return `429` with `Retry-After`
   - Commit: `feat(day-9): add Redis LFU cache-aside redirects and sliding-window rate limiting`
 
-- [ ] **Day 10 (Dec 20) — Click Telemetry, Lifecycle Controls & QR Codes**
+- [x] **Day 10 (Dec 20) — Click Telemetry, Lifecycle Controls & QR Codes**
   - Deliverables: `ClickEvent` model, `analytics.dao.js`, `analytics.service.js`, `GET /api/urls/:id/analytics`, `PATCH`/`DELETE /api/urls/:id` (Redis invalidation + `expiresAt` TTL), `QrCodeModal.jsx`, pause/delete/expiration controls in `UserUrlsTable.jsx`
   - Verification Gate: Deleting/pausing invalidates Redis and returns `404`; QR codes download cleanly
   - Commit: `feat(day-10): add click telemetry, link lifecycle controls, and downloadable QR codes`
 
-- [ ] **Day 11 (Dec 21) — Analytics Dashboard & Responsive Polish**
+- [x] **Day 11 (Dec 21) — Analytics Dashboard & Responsive Polish**
   - Deliverables: `AnalyticsPage.jsx` (`/analytics/$urlId`), `ClickChart.jsx` (Recharts time-series + device/browser cards + top referrers), mobile responsive layout, loading skeletons, empty states
   - Verification Gate: Clicking a short link logs telemetry and updates charts; `/verify-ui` passes on mobile + desktop via `/browser`
   - Commit: `feat(day-11): build AnalyticsPage with Recharts telemetry and responsive UI polish`

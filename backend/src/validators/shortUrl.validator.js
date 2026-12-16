@@ -76,3 +76,19 @@ export const shortUrlParamSchema = z.object({
     .min(1, "Short URL slug is required")
     .max(128, "Invalid short URL slug"),
 });
+
+export const urlIdParamSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-fA-F0-9]{24}$/, "Invalid URL id"),
+});
+
+export const updateShortUrlSchema = z
+  .object({
+    isActive: z.boolean().optional(),
+    expiresAt: expiresAtSchema,
+  })
+  .refine((data) => data.isActive !== undefined || data.expiresAt !== undefined, {
+    message: "Provide at least one field to update",
+  });

@@ -3,8 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDispatch, useSelector } from "react-redux";
 import { API_BASE_URL } from "../api/axiosInstance";
-import { createShortUrl } from "../api/shortUrl.api";
+import { createShortUrl, deleteShortUrl, updateShortUrl } from "../api/shortUrl.api";
 import { getAllUserUrls, logoutUser } from "../api/user.api";
+import QrCodeModal from "./QrCodeModal";
 import { logout } from "../store/slice/authSlice";
 import {
   IconActivity,
@@ -114,6 +115,8 @@ function normalizeBackendLink(doc) {
     code: doc.short_url || doc.code,
     longUrl: doc.full_url || doc.longUrl,
     clicks: typeof doc.clicks === "number" ? doc.clicks : 0,
+    isActive: doc.isActive !== false,
+    expiresAt: doc.expiresAt || null,
     createdAt: doc.createdAt ? new Date(doc.createdAt).getTime() : Date.now(),
     isSessionOnly: Boolean(doc.isSessionOnly),
   };
@@ -157,6 +160,7 @@ export default function SnapedgeApp() {
   const [result, setResult] = useState(null);
   const [sessionLinks, setSessionLinks] = useState(loadSessionLinks);
   const [navOpen, setNavOpen] = useState(false);
+  const [qrTarget, setQrTarget] = useState(null);
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
   const timersRef = useRef(new Set());
@@ -336,18 +340,36 @@ export default function SnapedgeApp() {
     }
   }
 
-  function handleRemoveFromView(code) {
+  async function handleToggleActive(link) {
+    try {
+      const updated = await updateShortUrl(link.id, { isActive: !link.isActive });
+      await queryClient.invalidateQueries({ queryKey: ["userUrls"] });
+      pushToast(
+        "info",
+        updated.isActive ? "Link resumed" : "Link paused",
+        `/${link.code} is now ${updated.isActive ? "active" : "paused"}.`
+      );
+    } catch (err) {
+      pushToast("error", "Update failed", err.message || "Could not update link.");
+    }
+  }
+
+  async function handleRemoveFromView(link) {
     if (!isAuthenticated) {
-      setSessionLinks((prev) => prev.filter((item) => item.code !== code));
-      if (result?.code === code) setResult(null);
-      pushToast("info", "Link removed", `/${code} cleared from session registry.`);
+      setSessionLinks((prev) => prev.filter((item) => item.code !== link.code));
+      if (result?.code === link.code) setResult(null);
+      pushToast("info", "Link removed", `/${link.code} cleared from session registry.`);
       return;
     }
-    pushToast(
-      "info",
-      "Persisted link",
-      `/${code} is stored in your account. Backend deletion endpoint is not enabled yet.`
-    );
+
+    try {
+      await deleteShortUrl(link.id);
+      if (result?.code === link.code) setResult(null);
+      await queryClient.invalidateQueries({ queryKey: ["userUrls"] });
+      pushToast("success", "Link deleted", `/${link.code} removed from your account.`);
+    } catch (err) {
+      pushToast("error", "Delete failed", err.message || "Could not delete link.");
+    }
   }
 
   async function handleLogout() {
@@ -723,7 +745,14 @@ export default function SnapedgeApp() {
                     {links.map((l) => (
                       <tr key={l.id || l.code}>
                         <td>
-                          <span className="cyber-font-mono cyber-text-glow">/{l.code}</span>
+                          <div className="cyber-flex cyber-items-center cyber-gap-xs cyber-flex-wrap">
+                            <span className="cyber-font-mono cyber-text-glow">/{l.code}</span>
+                            {!l.isActive && (
+                              <span className="cyber-badge cyber-badge--magenta cyber-badge--sm">
+                                PAUSED
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="se-word-break">
                           <span className="cyber-text-secondary">{l.longUrl}</span>
@@ -763,9 +792,37 @@ export default function SnapedgeApp() {
                             </a>
                             <button
                               type="button"
+                              className="cyber-btn cyber-btn--sm cyber-btn--ghost"
+                              aria-label={`Show QR code for /${l.code}`}
+                              onClick={() => setQrTarget(l.code)}
+                            >
+                              QR
+                            </button>
+                            {isAuthenticated && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="cyber-btn cyber-btn--sm cyber-btn--ghost"
+                                  aria-label={`${l.isActive ? "Pause" : "Resume"} /${l.code}`}
+                                  onClick={() => handleToggleActive(l)}
+                                >
+                                  {l.isActive ? "Pause" : "Resume"}
+                                </button>
+                                <Link
+                                  to="/analytics/$urlId"
+                                  params={{ urlId: l.id }}
+                                  className="cyber-btn cyber-btn--sm cyber-btn--ghost"
+                                  aria-label={`View analytics for /${l.code}`}
+                                >
+                                  Stats
+                                </Link>
+                              </>
+                            )}
+                            <button
+                              type="button"
                               className="cyber-btn cyber-btn--icon cyber-btn--sm cyber-btn--magenta se-icon-btn"
                               aria-label={`Remove short link /${l.code}`}
-                              onClick={() => handleRemoveFromView(l.code)}
+                              onClick={() => handleRemoveFromView(l)}
                             >
                               <IconTrash size={16} />
                             </button>
@@ -825,6 +882,15 @@ export default function SnapedgeApp() {
           </p>
         </div>
       </footer>
+
+      {/* ============ QR MODAL ============ */}
+      {qrTarget && (
+        <QrCodeModal
+          code={qrTarget}
+          shortUrl={shortUrlOf(qrTarget)}
+          onClose={() => setQrTarget(null)}
+        />
+      )}
 
       {/* ============ TOASTS ============ */}
       <div className="cyber-toast-region" aria-live="polite">

@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
 import SnapedgeApp from "../components/SnapedgeApp";
+import AnalyticsPage from "../pages/AnalyticsPage";
 import AuthPage from "../pages/AuthPage";
 import { checkAuth, redirectIfAuthenticated, syncAuth } from "../utils/authHelper";
 
@@ -65,7 +66,19 @@ const dashboardRoute = createRoute({
   component: SnapedgeApp,
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute, authRoute, dashboardRoute]);
+const analyticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/analytics/$urlId",
+  beforeLoad: checkAuth,
+  component: AnalyticsPage,
+});
+
+export const routeTree = rootRoute.addChildren([
+  homeRoute,
+  authRoute,
+  dashboardRoute,
+  analyticsRoute,
+]);
 
 export function createAppRouter(queryClient) {
   return createRouter({
