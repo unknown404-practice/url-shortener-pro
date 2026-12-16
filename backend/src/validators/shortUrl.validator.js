@@ -84,10 +84,48 @@ export const urlIdParamSchema = z.object({
     .regex(/^[a-fA-F0-9]{24}$/, "Invalid URL id"),
 });
 
+const updateExpiresAtSchema = z
+  .any()
+  .optional()
+  .transform((val, ctx) => {
+    if (val === undefined) {
+      return undefined;
+    }
+    if (val === null || val === "") {
+      return null;
+    }
+    if (typeof val !== "string") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid expiresAt date",
+      });
+      return z.NEVER;
+    }
+
+    const parsed = new Date(val);
+    if (Number.isNaN(parsed.getTime())) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid expiresAt date",
+      });
+      return z.NEVER;
+    }
+
+    if (parsed <= new Date()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "expiresAt must be in the future",
+      });
+      return z.NEVER;
+    }
+
+    return parsed;
+  });
+
 export const updateShortUrlSchema = z
   .object({
     isActive: z.boolean().optional(),
-    expiresAt: expiresAtSchema,
+    expiresAt: updateExpiresAtSchema,
   })
   .refine((data) => data.isActive !== undefined || data.expiresAt !== undefined, {
     message: "Provide at least one field to update",

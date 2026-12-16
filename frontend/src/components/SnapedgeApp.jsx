@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDispatch, useSelector } from "react-redux";
 import { API_BASE_URL } from "../api/axiosInstance";
@@ -25,6 +25,16 @@ import {
 } from "./Icons";
 
 const SESSION_LINKS_KEY = "snapedge_session_links";
+const TOAST_KIND_CLASS = {
+  success: "cyber-toast--success",
+  error: "cyber-toast--error",
+};
+
+function renderToastIcon(kind) {
+  if (kind === "success") return <IconCheck size={16} />;
+  if (kind === "error") return <IconX size={16} />;
+  return null;
+}
 
 const FEATURES = [
   {
@@ -161,6 +171,7 @@ export default function SnapedgeApp() {
   const [sessionLinks, setSessionLinks] = useState(loadSessionLinks);
   const [navOpen, setNavOpen] = useState(false);
   const [qrTarget, setQrTarget] = useState(null);
+  const [pendingUrlId, setPendingUrlId] = useState(null);
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
   const timersRef = useRef(new Set());
@@ -174,6 +185,7 @@ export default function SnapedgeApp() {
     };
   }, []);
 
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { user, isAuthenticated } = useSelector((state) => state.auth);
@@ -342,6 +354,8 @@ export default function SnapedgeApp() {
   }
 
   async function handleToggleActive(link) {
+    if (pendingUrlId) return;
+    setPendingUrlId(link.id);
     try {
       const updated = await updateShortUrl(link.id, { isActive: !link.isActive });
       await queryClient.invalidateQueries({ queryKey: ["userUrls"] });
@@ -352,6 +366,8 @@ export default function SnapedgeApp() {
       );
     } catch (err) {
       pushToast("error", "Update failed", err.message || "Could not update link.");
+    } finally {
+      setPendingUrlId(null);
     }
   }
 
@@ -363,6 +379,8 @@ export default function SnapedgeApp() {
       return;
     }
 
+    if (pendingUrlId) return;
+    setPendingUrlId(link.id);
     try {
       await deleteShortUrl(link.id);
       if (result?.code === link.code) setResult(null);
@@ -370,6 +388,8 @@ export default function SnapedgeApp() {
       pushToast("success", "Link deleted", `/${link.code} removed from your account.`);
     } catch (err) {
       pushToast("error", "Delete failed", err.message || "Could not delete link.");
+    } finally {
+      setPendingUrlId(null);
     }
   }
 
@@ -384,6 +404,9 @@ export default function SnapedgeApp() {
     queryClient.removeQueries({ queryKey: ["currentUser"] });
     queryClient.removeQueries({ queryKey: ["userUrls"] });
     pushToast("info", "Session closed", "Signed out of SnapEdge.");
+    if (window.location.pathname === "/dashboard") {
+      navigate({ to: "/" });
+    }
   }
 
   const shortUrlOf = (code) => `${API_BASE_URL}/${code}`;
@@ -805,6 +828,7 @@ export default function SnapedgeApp() {
                                   type="button"
                                   className="cyber-btn cyber-btn--sm cyber-btn--ghost"
                                   aria-label={`${l.isActive ? "Pause" : "Resume"} /${l.code}`}
+                                  disabled={pendingUrlId === l.id}
                                   onClick={() => handleToggleActive(l)}
                                 >
                                   {l.isActive ? "Pause" : "Resume"}
@@ -823,6 +847,7 @@ export default function SnapedgeApp() {
                               type="button"
                               className="cyber-btn cyber-btn--icon cyber-btn--sm cyber-btn--magenta se-icon-btn"
                               aria-label={`Remove short link /${l.code}`}
+                              disabled={pendingUrlId === l.id}
                               onClick={() => handleRemoveFromView(l)}
                             >
                               <IconTrash size={16} />
@@ -898,22 +923,11 @@ export default function SnapedgeApp() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`cyber-toast ${
-              t.kind === "success"
-                ? "cyber-toast--success"
-                : t.kind === "error"
-                  ? "cyber-toast--error"
-                  : ""
-            }`}
+            className={`cyber-toast ${TOAST_KIND_CLASS[t.kind] || ""}`}
           >
             <div className="cyber-toast__message">
               <span className="cyber-toast__title">
-                {t.kind === "success" ? (
-                  <IconCheck size={16} />
-                ) : t.kind === "error" ? (
-                  <IconX size={16} />
-                ) : null}{" "}
-                {t.title}
+                {renderToastIcon(t.kind)} {t.title}
               </span>
               <span className="se-word-break">{t.message}</span>
             </div>

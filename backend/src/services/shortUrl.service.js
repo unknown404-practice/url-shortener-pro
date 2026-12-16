@@ -133,6 +133,9 @@ export async function updateUserUrlService(urlId, userId, { isActive, expiresAt 
   }
 
   const updated = await updateUrlById(urlId, updates);
+  if (!updated) {
+    throw new NotFoundError("Short URL not found");
+  }
   await invalidateCachedUrl(updated.short_url);
   return updated;
 }

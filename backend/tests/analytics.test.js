@@ -89,6 +89,23 @@ describe("Day 10: Click Telemetry, Lifecycle Controls (PATCH/DELETE) & Analytics
     expect(resumedRedirect.status).toBe(302);
   });
 
+  it("PATCH /api/urls/:id with only isActive preserves existing expiresAt", async () => {
+    const agent = await registerAgent("Dana", "dana-exp@example.com");
+    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+    const created = await agent.post("/api/create").send({
+      url: "https://example.com/keep-exp",
+      slug: "keep-exp",
+      expiresAt: futureIso,
+    });
+    const urlId = created.body.data._id;
+
+    const pauseRes = await agent.patch(`/api/urls/${urlId}`).send({ isActive: false });
+    expect(pauseRes.status).toBe(200);
+    expect(pauseRes.body.url.isActive).toBe(false);
+    expect(new Date(pauseRes.body.url.expiresAt).toISOString()).toBe(futureIso);
+  });
+
   it("DELETE /api/urls/:id removes link, deletes ClickEvents, and invalidates Redis", async () => {
     const agent = await registerAgent("Bob", "bob-del@example.com");
     const created = await agent.post("/api/create").send({
