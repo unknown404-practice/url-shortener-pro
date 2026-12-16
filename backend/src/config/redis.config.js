@@ -51,7 +51,7 @@ export async function ensureConnected(client) {
     return connectPromise;
   }
   if (client.status === "wait") {
-    connectPromise = client
+    const pending = client
       .connect()
       .then(() => client.status === "ready")
       .catch((err) => {
@@ -59,9 +59,12 @@ export async function ensureConnected(client) {
         return false;
       })
       .finally(() => {
-        connectPromise = null;
+        if (connectPromise === pending) {
+          connectPromise = null;
+        }
       });
-    return connectPromise;
+    connectPromise = pending;
+    return pending;
   }
   return false;
 }

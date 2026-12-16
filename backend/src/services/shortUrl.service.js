@@ -72,14 +72,15 @@ export async function createShortUrlWithUser(url, userId, slug = null, expiresAt
 
 export async function resolveShortUrl(shortUrl) {
   const cached = await getCachedUrl(shortUrl);
-  if (cached && cached.id && cached.full_url) {
-    const isExpired = cached.expiresAt && new Date(cached.expiresAt) <= new Date();
-    if (!cached.isActive || isExpired) {
+  if (cached && cached.id && typeof cached.full_url === "string") {
+    const expiresAtMs = cached.expiresAt ? new Date(cached.expiresAt).getTime() : null;
+    const isExpired = Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now();
+    if (cached.isActive === false || isExpired) {
       await invalidateCachedUrl(shortUrl);
       throw new NotFoundError("Short URL not found");
     }
 
-    if (/^[a-f\d]{24}$/i.test(String(cached.id))) {
+    if (cached.isActive === true && /^[a-f\d]{24}$/i.test(String(cached.id))) {
       const updated = await incrementClicksById(cached.id);
       if (updated) {
         return cached.full_url;

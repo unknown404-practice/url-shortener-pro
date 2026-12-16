@@ -21,8 +21,9 @@ export function createRateLimiter({
     }
 
     let effectiveMax = maxRequests;
-    if (env.NODE_ENV === "test" && req.headers["x-test-rate-limit-max"] !== undefined) {
-      const parsedMax = Number(req.headers["x-test-rate-limit-max"]);
+    const rawTestMax = req.headers["x-test-rate-limit-max"];
+    if (env.NODE_ENV === "test" && typeof rawTestMax === "string" && rawTestMax.trim() !== "") {
+      const parsedMax = Number(rawTestMax);
       if (Number.isFinite(parsedMax)) {
         effectiveMax = Math.max(1, Math.floor(parsedMax));
       }
@@ -68,7 +69,7 @@ export function createRateLimiter({
 
       if (count > effectiveMax) {
         // Remove the rejected request's timestamp so blocked retries don't extend the window unfairly.
-        await client.zrem(key, member);
+        await client.zrem(key, member).catch((err) => logRedisWarning("rateLimiter-zrem", err));
         res.setHeader("Retry-After", String(resetSeconds));
         return next(new AppError(message, 429));
       }

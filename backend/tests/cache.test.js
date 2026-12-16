@@ -186,6 +186,20 @@ describe("Day 9: Redis LFU Cache-Aside & Sliding-Window Rate Limiter", () => {
     const recoveredRes = await request(app).get("/badidslug");
     expect(recoveredRes.status).toBe(302);
     expect(recoveredRes.headers.location).toBe("https://example.com/rehydrated");
+
+    await ShortUrl.create({
+      full_url: "https://example.com/missing-active",
+      short_url: "noactiveslug",
+    });
+    await setCachedUrl("noactiveslug", {
+      id: "507f1f77bcf86cd799439011",
+      full_url: "https://example.com/stale",
+      expiresAt: "not-a-valid-date",
+    });
+
+    const missingActiveRes = await request(app).get("/noactiveslug");
+    expect(missingActiveRes.status).toBe(302);
+    expect(missingActiveRes.headers.location).toBe("https://example.com/missing-active");
   });
 
   it("fails open in rate limiter when Redis pipeline errors", async () => {
@@ -207,5 +221,28 @@ describe("Day 9: Redis LFU Cache-Aside & Sliding-Window Rate Limiter", () => {
 
     expect(res.status).toBe(201);
     multiSpy.mockRestore();
+  });
+
+  it("still returns 429 with Retry-After when zrem fails after limit is exceeded", async () => {
+    const redis = getRedisClient();
+    await ensureConnected(redis);
+    const zremSpy = vi.spyOn(redis, "zrem").mockRejectedValueOnce(new Error("zrem transient failure"));
+
+    const okRes = await request(app)
+      .post("/api/create")
+      .set("x-enable-rate-limit", "true")
+      .set("x-test-rate-limit-max", "1")
+      .send({ url: "https://example.com/rl-zrem-ok" });
+    expect(okRes.status).toBe(201);
+
+    const blockedRes = await request(app)
+      .post("/api/create")
+      .set("x-enable-rate-limit", "true")
+      .set("x-test-rate-limit-max", "1")
+      .send({ url: "https://example.com/rl-zrem-blocked" });
+    expect(blockedRes.status).toBe(429);
+    expect(blockedRes.headers["retry-after"]).toBeDefined();
+
+    zremSpy.mockRestore();
   });
 });
