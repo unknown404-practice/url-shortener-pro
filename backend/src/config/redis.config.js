@@ -7,7 +7,7 @@ const DEFAULT_TTL_SECONDS = 3600;
 let redisClient = null;
 let warningLogged = false;
 
-function logRedisWarning(context, err) {
+export function logRedisWarning(context, err) {
   if (env.NODE_ENV === "test") return;
   if (!warningLogged) {
     warningLogged = true;
@@ -42,7 +42,7 @@ export function getRedisClient() {
   return redisClient;
 }
 
-async function ensureConnected(client) {
+export async function ensureConnected(client) {
   if (client.status === "ready") {
     return true;
   }

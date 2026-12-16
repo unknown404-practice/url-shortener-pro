@@ -1,8 +1,8 @@
 import {
-  deleteCachedShortUrl,
-  getCachedShortUrl,
-  setCachedShortUrl,
-} from "../config/redis.config.js";
+  getCachedUrl,
+  invalidateCachedUrl,
+  setCachedUrl,
+} from "./cache.service.js";
 import {
   findActiveAndIncrementClicks,
   getCustomSlug,
@@ -71,11 +71,11 @@ export async function createShortUrlWithUser(url, userId, slug = null, expiresAt
 }
 
 export async function resolveShortUrl(shortUrl) {
-  const cached = await getCachedShortUrl(shortUrl);
+  const cached = await getCachedUrl(shortUrl);
   if (cached && cached.id && cached.full_url) {
     const isExpired = cached.expiresAt && new Date(cached.expiresAt) <= new Date();
     if (!cached.isActive || isExpired) {
-      await deleteCachedShortUrl(shortUrl);
+      await invalidateCachedUrl(shortUrl);
       throw new NotFoundError("Short URL not found");
     }
 
@@ -85,7 +85,7 @@ export async function resolveShortUrl(shortUrl) {
     }
 
     // Cache entry is stale (e.g. document deleted/recreated); evict and fall back to MongoDB.
-    await deleteCachedShortUrl(shortUrl);
+    await invalidateCachedUrl(shortUrl);
   }
 
   const urlDoc = await findActiveAndIncrementClicks(shortUrl);
@@ -94,7 +94,7 @@ export async function resolveShortUrl(shortUrl) {
     throw new NotFoundError("Short URL not found");
   }
 
-  await setCachedShortUrl(shortUrl, {
+  await setCachedUrl(shortUrl, {
     id: urlDoc._id.toString(),
     full_url: urlDoc.full_url,
     expiresAt: urlDoc.expiresAt,

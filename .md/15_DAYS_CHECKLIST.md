@@ -56,7 +56,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
 
 ## Phase 3: World-Class Production Upgrades (Days 9–11)
 
-- [ ] **Day 9 (Dec 19) — Redis LFU Cache-Aside & Rate Limiting**
+- [x] **Day 9 (Dec 19) — Redis LFU Cache-Aside & Rate Limiting**
   - Deliverables: `redis.config.js`, `cache.service.js` (fail-open fallback, `EX 3600`), `rateLimiter.js` (sliding window on `/api/create` and `/api/auth/*`)
   - Verification Gate: Cache HIT serves redirect without hitting MongoDB; stopping Redis degrades gracefully to MongoDB; burst requests return `429` with `Retry-After`
   - Commit: `feat(day-9): add Redis LFU cache-aside redirects and sliding-window rate limiting`
