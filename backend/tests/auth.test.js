@@ -277,4 +277,36 @@ describe("Auth API", () => {
     expect(loginRes.status).toBe(401);
     expect(loginRes.body).toEqual({ success: false, message: "Invalid credentials" });
   });
+
+  it("blocks JWT crypto forgery attacks (alg:none, kid=/dev/null, and non-HS256 algorithms)", async () => {
+    const user = await User.create({
+      name: "Target",
+      email: "target-jwt@example.com",
+      password: "password123",
+    });
+    const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+    const payloadB64 = b64url({ id: user._id.toString() });
+
+    const algNoneToken = `${b64url({ alg: "none", typ: "JWT" })}.${payloadB64}.`;
+    const algNoneUpperToken = `${b64url({ alg: "None", typ: "JWT" })}.${payloadB64}.`;
+
+    const cryptoMod = await import("crypto");
+    const kidHeaderB64 = b64url({
+      alg: "HS256",
+      typ: "JWT",
+      kid: "../../../../../../../dev/null",
+    });
+    const kidSig = cryptoMod.default
+      .createHmac("sha256", "")
+      .update(`${kidHeaderB64}.${payloadB64}`)
+      .digest("base64url");
+    const kidNullToken = `${kidHeaderB64}.${payloadB64}.${kidSig}`;
+
+    for (const forged of [algNoneToken, algNoneUpperToken, kidNullToken]) {
+      const res = await request(app)
+        .get("/api/auth/me")
+        .set("Cookie", [`accessToken=${forged}`]);
+      expect(res.status).toBe(401);
+    }
+  });
 });
