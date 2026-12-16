@@ -13,6 +13,7 @@ import {
   IconCheck,
   IconCopy,
   IconExternal,
+  IconGithub,
   IconGlobe,
   IconInfinite,
   IconLink,
@@ -903,9 +904,20 @@ export default function SnapedgeApp() {
               Devices
             </a>
           </div>
-          <p className="cyber-text-muted cyber-font-mono" style={{ margin: 0 }}>
-            © 2026 SnapEdge
-          </p>
+          <div className="cyber-flex cyber-flex-wrap cyber-items-center cyber-gap-sm">
+            <a
+              className="cyber-btn cyber-btn--sm cyber-btn--ghost"
+              href="https://github.com/unknown404-practice/url-shortener-pro"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View source code on GitHub"
+            >
+              <IconGithub size={16} /> GitHub
+            </a>
+            <p className="cyber-text-muted cyber-font-mono" style={{ margin: 0 }}>
+              © 2026 SnapEdge
+            </p>
+          </div>
         </div>
       </footer>
 
