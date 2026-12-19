@@ -309,4 +309,22 @@ describe("Auth API", () => {
       expect(res.status).toBe(401);
     }
   });
+
+  it("returns 401 Invalid credentials instead of 500 when a user document lacks a password hash", async () => {
+    await User.collection.insertOne({
+      name: "Shared DB User",
+      email: "nopass@example.com",
+    });
+
+    const res = await request(app).post("/api/auth/login").send({
+      email: "nopass@example.com",
+      password: "password123",
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({
+      success: false,
+      message: "Invalid credentials",
+    });
+  });
 });

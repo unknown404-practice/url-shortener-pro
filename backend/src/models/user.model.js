@@ -55,6 +55,13 @@ userSchema.pre("save", async function (next) {
 });
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (
+    typeof candidatePassword !== "string" ||
+    typeof this.password !== "string" ||
+    !this.password
+  ) {
+    return false;
+  }
   return bcrypt.compare(candidatePassword, this.password);
 };
 
