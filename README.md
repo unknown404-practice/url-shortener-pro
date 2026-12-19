@@ -83,6 +83,7 @@ url-shortener-pro/
 ├── LICENSE
 ├── README.md
 ├── docker-compose.yml
+├── render.yaml
 ├── .gitignore
 ├── .github/
 │   └── workflows/
@@ -133,6 +134,7 @@ url-shortener-pro/
     ├── .env.example
     ├── index.html
     ├── nginx.conf
+    ├── vercel.json
     ├── package.json
     ├── vite.config.js
     ├── public/
@@ -270,6 +272,44 @@ if ($LASTEXITCODE -eq 0) {
   npm run dev --prefix frontend
 }
 ```
+
+---
+
+## Cloud Deployment (Render + Vercel)
+
+SnapEdge is preconfigured for split cloud deployment via [`render.yaml`](render.yaml) (Backend on Render) and [`frontend/vercel.json`](frontend/vercel.json) (Frontend on Vercel).
+
+### 1. Provision Databases
+1. **MongoDB Atlas**: Create a free M0 cluster, add a database user, allow network access (`0.0.0.0/0` for Render), and copy the `mongodb+srv://...` connection string.
+2. **Upstash Redis** (or Render Key Value): Create a Redis database and copy the `rediss://...` (or `redis://...`) URL.
+
+### 2. Deploy Backend on Render
+1. Push your repository to GitHub.
+2. In Render, create a **New Web Service** (or **New Blueprint** using `render.yaml`).
+3. If configuring manually:
+   - **Root Directory**: `backend`
+   - **Runtime**: `Node`
+   - **Build Command**: `npm ci`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/health`
+4. Set environment variables:
+   - `NODE_ENV=production`
+   - `MONGO_URI=<your MongoDB Atlas URI>`
+   - `REDIS_URL=<your Upstash/Render Redis URI>`
+   - `JWT_SECRET=<32+ random characters>`
+   - `JWT_EXPIRES_IN=7d`
+   - `COOKIE_SECURE=true`
+   - `TRUST_PROXY=1`
+   - `APP_URL=https://<your-render-service>.onrender.com` *(optional on Render — automatically uses `RENDER_EXTERNAL_URL` unless using a custom domain)*
+   - `FRONTEND_URL=https://<your-vercel-app>.vercel.app` *(update after deploying Vercel; supports comma-separated origins)*
+
+### 3. Deploy Frontend on Vercel
+1. In Vercel, import the same GitHub repository.
+2. Set **Root Directory** to `frontend` (Framework Preset: **Vite**).
+3. Add the environment variable:
+   - `VITE_API_URL=https://<your-render-service>.onrender.com`
+4. Deploy. `frontend/vercel.json` handles SPA route rewrites (`/auth`, `/dashboard`, `/analytics/:urlId`) and security headers.
+5. Copy your Vercel production URL (e.g., `https://snapedge.vercel.app`), set `FRONTEND_URL` on Render to that exact origin (no trailing slash), and redeploy the Render service so CORS and `httpOnly` cross-site cookies (`SameSite=None; Secure`) work.
 
 ---
 

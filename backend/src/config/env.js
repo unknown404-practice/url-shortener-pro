@@ -9,6 +9,22 @@ if (process.env.NODE_ENV !== "test") {
   dotenv.config();
 }
 
+const emptyToUndefined = (v) =>
+  typeof v === "string" && v.trim() === "" ? undefined : v;
+
+const urlListSchema = z
+  .string()
+  .trim()
+  .transform((val) =>
+    val
+      .split(",")
+      .map((item) => item.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
+  )
+  .refine((urls) => urls.length > 0 && urls.every((u) => z.string().url().safeParse(u).success), {
+    message: "Must be a valid URL or comma-separated list of URLs",
+  });
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -16,18 +32,19 @@ const envSchema = z.object({
   REDIS_URL: z.string().trim().min(1).default("redis://localhost:6379"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
   JWT_EXPIRES_IN: z.string().trim().default("7d"),
-  APP_URL: z
-    .string()
-    .trim()
-    .url()
-    .default("http://localhost:3000")
-    .transform((v) => v.replace(/\/+$/, "")),
-  FRONTEND_URL: z
-    .string()
-    .trim()
-    .url()
-    .default("http://localhost:5173")
-    .transform((v) => v.replace(/\/+$/, "")),
+  APP_URL: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .url()
+      .default(process.env.RENDER_EXTERNAL_URL?.trim() || "http://localhost:3000")
+      .transform((v) => v.replace(/\/+$/, ""))
+  ),
+  FRONTEND_URL: z.preprocess(
+    emptyToUndefined,
+    urlListSchema.default("http://localhost:5173")
+  ),
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .optional()
@@ -42,4 +59,8 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  FRONTEND_URL: parsed.data.FRONTEND_URL[0],
+  FRONTEND_URLS: parsed.data.FRONTEND_URL,
+};

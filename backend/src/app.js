@@ -10,7 +10,7 @@ import userRoutes from "./routes/user.route.js";
 import { ForbiddenError, NotFoundError } from "./utils/appError.js";
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const ALLOWED_ORIGINS = new Set([env.FRONTEND_URL, env.APP_URL]);
+const ALLOWED_ORIGINS = new Set([...env.FRONTEND_URLS, env.APP_URL]);
 
 function verifyOrigin(req, _res, next) {
   if (!STATE_CHANGING_METHODS.has(req.method)) {
@@ -60,7 +60,7 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: [env.FRONTEND_URL],
+      origin: env.FRONTEND_URLS,
       credentials: true,
     })
   );
