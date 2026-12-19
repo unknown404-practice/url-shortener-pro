@@ -1,15 +1,78 @@
-# URL Shortener Pro
+<div align="center">
+  <img src="frontend/public/brand/snapedge-logo.png" alt="SnapEdge Logo" width="120" />
+  <h1>SnapEdge — URL Shortener Pro</h1>
+  <p>
+    A containerized MERN URL shortener with Redis <code>allkeys-lfu</code> cache-aside redirects,
+    sliding-window rate limiting, stateless JWT <code>httpOnly</code> cookies, polled click telemetry,
+    downloadable QR codes, and non-root, read-only Docker containers (multi-stage Nginx build for the frontend).
+  </p>
 
-A scalable, production-grade URL Shortener built with the MERN stack, featuring strict backend layering, stateless JWT authentication via `httpOnly` cookies, Redis `allkeys-lfu` cache-aside redirects, sliding-window rate limiting, click telemetry with Recharts, downloadable QR codes, automated Vitest/Supertest tests, `autocannon` benchmarks, and Docker + GitHub Actions CI/CD.
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-20_LTS-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 20" />
+    <img src="https://img.shields.io/badge/React-Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="React + Vite" />
+    <img src="https://img.shields.io/badge/MongoDB-7-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB 7" />
+    <img src="https://img.shields.io/badge/Redis-7_LFU-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis 7 LFU" />
+    <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
+    <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
+  </p>
+</div>
 
 ---
 
-## Architecture Overview
+## System Interface
 
-- **Backend Layering**: `Routes -> Middleware -> Controllers (wrapAsync) -> Services -> DAO -> Models`
-- **Database & Cache**: MongoDB 7 (B-Tree index on `short_url` and TTL index on `expiresAt`) + Redis 7 (`maxmemory 256mb`, `allkeys-lfu` eviction policy, fail-open fallback)
-- **Authentication**: Stateless JWT stored in `httpOnly` cookie (`accessToken`), paired with explicit CORS `credentials: true` and Axios `withCredentials: true`
-- **Frontend Stack**: React + Vite + Tailwind CSS, code-first TanStack Router (`beforeLoad` persistent auth via `ensureQueryData`), TanStack Query (30s background refetch + cache invalidation), and Redux Toolkit (global auth state)
+<div align="center">
+  <img src="docs/system-interface.png" alt="SnapEdge System Interface" width="100%" />
+  <p><em>SnapEdge web interface: link shortening, custom aliases, QR code export, and click analytics.</em></p>
+</div>
+
+---
+
+## Key Capabilities
+
+- **Layered Backend**: `Routes -> Middleware -> Controllers (wrapAsync) -> Services -> DAO -> Models` with typed `AppError` handling (`11000 -> 409 Conflict`, `URIError -> 400`).
+- **Redis `allkeys-lfu` Cache-Aside**: Caches active redirect targets in Redis with TTL clamped to `expiresAt` and fail-open fallback to MongoDB when Redis is unreachable.
+- **Sliding-Window Rate Limiting**: Redis `ZSET` rate limiters on `POST /api/create` (`30` req/min) and `/api/auth/*` (`20` req/15min), returning `429` with `Retry-After` and `X-RateLimit-*` headers.
+- **Security Controls**: Stateless JWT (`HS256`) in `httpOnly` cookies, explicit CORS allowlist, `Origin`/`Referer`/`Sec-Fetch-Site` CSRF guard, dummy-hash login timing equalization, `http:`/`https:` protocol enforcement, and loopback/self-redirect blocking on both creation and redirect.
+- **Click Telemetry & Lifecycle Controls**: Recharts daily click trends (polled every `10s`), Device/Browser/OS/Referrer breakdowns, link pause/resume (`PATCH`), deletion (`DELETE` + Redis invalidation), and PNG/SVG QR code downloads.
+- **Container Isolation**: Non-root Node 20 backend, unprivileged Nginx (`nginxinc/nginx-unprivileged:1.27-alpine` on port `8080`), `cap_drop: [ALL]`, `no-new-privileges:true`, read-only root filesystems, and `127.0.0.1`-bound database ports.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React, Vite, TanStack Router, TanStack Query, Redux Toolkit, Axios, Recharts, `qrcode` |
+| **Backend** | Node.js 20, Express, Mongoose, `ioredis`, Zod, `jsonwebtoken`, `bcryptjs`, `nanoid` |
+| **Data & Cache** | MongoDB 7 (B-Tree unique index on `short_url`, TTL index on `expiresAt`), Redis 7 (`allkeys-lfu`, `256mb`) |
+| **Testing & QA** | Vitest, Supertest, `@vitest/coverage-v8`, `autocannon`, ESLint |
+| **Containers & CI** | Docker, Docker Compose, Nginx Unprivileged, GitHub Actions (`.github/workflows/ci.yml`) |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    User["Client Browser / Mobile / Tablet"] -->|HTTP :5173| Nginx["Frontend Container<br/>Nginx Unprivileged (:8080)"]
+    User -->|API & Redirects :3005| Express["Backend Container<br/>Express API (:3000)"]
+
+    Express --> Headers
+
+    subgraph SecurityLayer["Security & Middleware Layer"]
+        Headers["Security Headers + CORS + CSRF Guard"] --> RateLimit["Redis Sliding-Window Rate Limiter"]
+        RateLimit --> Auth["JWT httpOnly Cookie Auth / attachUser"]
+        Auth --> Zod["Zod Request & URL Sanitizer"]
+    end
+
+    Zod --> Service
+
+    subgraph DataLayer["Service & Data Layer"]
+        Service["ShortUrl / Auth / Analytics Services"] -->|Cache HIT / Set / Invalidate| Redis[("Redis 7<br/>allkeys-lfu :6379")]
+        Service -->|Cache MISS / Writes / Telemetry| Mongo[("MongoDB 7<br/>:27017")]
+    end
+```
 
 ---
 
@@ -17,166 +80,258 @@ A scalable, production-grade URL Shortener built with the MERN stack, featuring 
 
 ```text
 url-shortener-pro/
+├── LICENSE
 ├── README.md
+├── docker-compose.yml
 ├── .gitignore
-├── docker-compose.yml                # MongoDB 7 + Redis 7 (maxmemory-policy allkeys-lfu)
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                    # Lint + Vitest + Frontend build on every push/PR
+│       └── ci.yml
 ├── .agents/
-│   ├── hooks.json                    # Post-edit JSON lint hook
-│   ├── rules/
-│   │   └── workspace-rules.md        # Architecture & security guardrails
-│   ├── workflows/
-│   │   ├── new-endpoint.md           # /new-endpoint workflow
-│   │   ├── verify-ui.md              # /verify-ui workflow
-│   │   └── security-audit.md         # /security-audit workflow
-│   └── skills/
-│       └── redis-cache-patterns/
-│           └── SKILL.md              # Redis LFU cache-aside & fail-open skill
-├── .md/                              # Internal planning docs & build checklist
+│   ├── hooks.json
+│   ├── rules/workspace-rules.md
+│   ├── skills/redis-cache-patterns/SKILL.md
+│   └── workflows/
+│       ├── new-endpoint.md
+│       ├── security-audit.md
+│       └── verify-ui.md
+├── docs/
+│   └── system-interface.png
 ├── backend/
-│   ├── Dockerfile                    # Multi-stage Node 20 Alpine production build
-│   ├── package.json
-│   ├── eslint.config.js
+│   ├── Dockerfile
+│   ├── .dockerignore
 │   ├── .env.example
+│   ├── eslint.config.js
+│   ├── package.json
+│   ├── vitest.config.js
 │   ├── src/
-│   │   ├── app.js                    # Express app setup (CORS, cookie-parser, routes, errorHandler)
-│   │   ├── server.js                 # Bootstraps DB + Redis + HTTP listener + graceful shutdown
-│   │   ├── config/
-│   │   │   ├── env.js                # Zod-validated environment variables
-│   │   │   ├── mongo.config.js       # Mongoose connection with retry
-│   │   │   ├── redis.config.js       # ioredis client with fail-open error logging
-│   │   │   └── cookie.config.js      # Centralized cookieOptions (httpOnly, sameSite, secure, maxAge)
-│   │   ├── models/
-│   │   │   ├── shortUrl.model.js     # full_url, short_url (unique+index), clicks, user, isActive, expiresAt
-│   │   │   ├── user.model.js         # name, email (unique), password (select:false), avatar (Gravatar)
-│   │   │   └── clickEvent.model.js   # urlId, timestamp, referrer, device, browser, os
-│   │   ├── dao/
-│   │   │   ├── shortUrl.dao.js       # saveShortUrl, findByShortUrl, incrementClicks, getCustomSlug, deleteUrl
-│   │   │   ├── user.dao.js           # findUserByEmail, findUserById, createUser, getAllUserUrls
-│   │   │   └── analytics.dao.js      # recordClickEvent, getUrlAnalyticsSummary
-│   │   ├── services/
-│   │   │   ├── shortUrl.service.js   # createShortUrlWithoutUser, createShortUrlWithUser, resolveShortUrl
-│   │   │   ├── auth.service.js       # registerUserService, loginUserService
-│   │   │   ├── cache.service.js      # getCachedUrl, setCachedUrl, invalidateCachedUrl
-│   │   │   └── analytics.service.js  # parseUserAgent, logClickAsync, getDashboardStats
-│   │   ├── controllers/
-│   │   │   ├── shortUrl.controller.js
-│   │   │   ├── auth.controller.js
-│   │   │   └── user.controller.js
-│   │   ├── middleware/
-│   │   │   ├── auth.middleware.js    # Strict JWT verification -> attaches req.user or throws 401
-│   │   │   ├── attachUser.js         # Optional JWT verification -> attaches req.user if cookie valid
-│   │   │   ├── rateLimiter.js        # Redis sliding-window rate limiter
-│   │   │   ├── validate.js           # Generic Zod request validator middleware
-│   │   │   └── errorHandler.js       # Global Express error handler
-│   │   ├── validators/
-│   │   │   ├── shortUrl.validator.js
-│   │   │   └── auth.validator.js
-│   │   ├── routes/
-│   │   │   ├── shortUrl.route.js
-│   │   │   ├── auth.route.js
-│   │   │   └── user.route.js
-│   │   └── utils/
-│   │       ├── generateNanoId.js     # Wrapper around nanoid(length)
-│   │       ├── jwt.js                # signToken, verifyToken
-│   │       ├── wrapAsync.js          # Async controller wrapper
-│   │       ├── appError.js           # AppError, ConflictError, NotFoundError, UnauthorizedError, BadRequestError
-│   │       └── urlValidator.js       # Protocol & redirect-loop sanitizer
+│   │   ├── app.js
+│   │   ├── server.js
+│   │   ├── config/          # env.js, mongo.config.js, redis.config.js, cookie.config.js
+│   │   ├── controllers/     # auth.controller.js, shortUrl.controller.js, user.controller.js
+│   │   ├── dao/             # analytics.dao.js, shortUrl.dao.js, user.dao.js
+│   │   ├── middleware/      # attachUser.js, auth.middleware.js, errorHandler.js, rateLimiter.js, validate.js
+│   │   ├── models/          # clickEvent.model.js, shortUrl.model.js, user.model.js
+│   │   ├── routes/          # auth.route.js, shortUrl.route.js, user.route.js
+│   │   ├── services/        # analytics.service.js, auth.service.js, cache.service.js, shortUrl.service.js, user.service.js
+│   │   ├── utils/           # appError.js, generateNanoId.js, jwt.js, urlValidator.js, wrapAsync.js
+│   │   └── validators/      # auth.validator.js, shortUrl.validator.js
 │   └── tests/
-│       ├── health.test.js
-│       ├── shortUrl.test.js
+│       ├── setup.js
+│       ├── analytics.test.js
 │       ├── auth.test.js
 │       ├── cache.test.js
-│       └── load/
-│           └── benchmark.js          # autocannon load test (uncached vs Redis cached)
+│       ├── edgeCases.test.js
+│       ├── health.test.js
+│       ├── shortUrl.test.js
+│       ├── user.test.js
+│       ├── validation.test.js
+│       └── load/benchmark.js
 └── frontend/
-    ├── Dockerfile                    # Multi-stage Vite build -> Nginx SPA server
+    ├── Dockerfile
+    ├── .dockerignore
+    ├── .env.example
+    ├── index.html
+    ├── nginx.conf
     ├── package.json
     ├── vite.config.js
-    ├── .env.example
+    ├── public/
+    │   ├── manifest.webmanifest
+    │   └── brand/           # Logos, favicons, PWA icons, OG image
     └── src/
-        ├── main.jsx                  # Provider (Redux) + QueryClientProvider + RouterProvider
-        ├── RootLayout.jsx            # Navbar + <Outlet />
-        ├── api/
-        │   ├── axiosInstance.js      # baseURL + withCredentials: true + error interceptor
-        │   ├── shortUrl.api.js       # createShortUrl, updateShortUrl, deleteShortUrl, getAnalytics
-        │   └── user.api.js           # loginUser, registerUser, logoutUser, getCurrentUser, getAllUserUrls
-        ├── store/
-        │   ├── store.js              # configureStore({ reducer: { auth: authReducer } })
-        │   └── slice/
-        │       └── authSlice.js      # user, isAuthenticated, login, logout
-        ├── routing/
-        │   ├── routeTree.js          # rootRoute + addChildren([homeRoute, authRoute, dashboardRoute, analyticsRoute])
-        │   ├── home.route.js
-        │   ├── auth.route.js
-        │   ├── dashboard.route.js    # beforeLoad: checkAuth
-        │   └── analytics.route.js    # beforeLoad: checkAuth
-        ├── pages/
-        │   ├── HomePage.jsx
-        │   ├── AuthPage.jsx          # Toggles LoginForm / RegisterForm
-        │   ├── DashboardPage.jsx     # UrlForm + UserUrlsTable
-        │   └── AnalyticsPage.jsx     # Recharts time-series + device/referrer breakdown
-        ├── components/
-        │   ├── Navbar.jsx
-        │   ├── UrlForm.jsx           # URL input + conditional custom slug + optional expiration
-        │   ├── LoginForm.jsx
-        │   ├── RegisterForm.jsx
-        │   ├── UserUrlsTable.jsx     # useQuery (30s refetch), copy feedback, QR modal, pause/delete
-        │   ├── QrCodeModal.jsx       # Downloadable PNG/SVG QR code
-        │   └── ClickChart.jsx        # Recharts responsive chart
-        └── utils/
-            └── authHelper.js         # checkAuth using queryClient.ensureQueryData + store.dispatch
+        ├── globals.css
+        ├── main.jsx
+        ├── api/             # axiosInstance.js, shortUrl.api.js, user.api.js
+        ├── components/      # ChunkErrorBoundary.jsx, ClickChart.jsx, Icons.jsx, QrCodeModal.jsx, SnapedgeApp.jsx
+        ├── pages/           # AnalyticsPage.jsx, AuthPage.jsx
+        ├── routing/         # routeTree.js
+        ├── store/           # store.js, slice/authSlice.js
+        └── utils/           # authHelper.js
+```
+
+---
+
+## Requirements
+
+| Requirement | Minimum Version | Notes |
+| :--- | :--- | :--- |
+| **Docker & Docker Compose** | Docker 24+ / Compose v2+ | Runs MongoDB 7, Redis 7, Backend, and Frontend in isolated containers |
+| **Node.js & npm** | Node.js 20 LTS (`>= 20.0.0`) | Required only if running local dev servers, tests, or benchmarks on the host |
+| **MongoDB** | MongoDB 7 | Provisioned by `docker-compose.yml` (host port `127.0.0.1:27018`, override via `MONGO_HOST_PORT`) |
+| **Redis** | Redis 7 (`allkeys-lfu`) | Provisioned by `docker-compose.yml` (host port `127.0.0.1:6379`) |
+
+---
+
+## Installation & Quick Launch
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/unknown404-practice/url-shortener-pro.git
+cd url-shortener-pro
+```
+
+### 2. Platform Setup & Docker Launch (Recommended)
+
+#### macOS
+
+```bash
+# Install Docker Desktop via Homebrew (if not installed) and wait for it to finish starting
+brew install --cask docker
+open -a Docker
+
+# Once Docker Desktop reports Engine running, start the full stack
+docker compose up -d --build
+docker compose ps
+```
+
+#### Linux (Ubuntu / Debian)
+
+```bash
+# Install Docker Engine & Compose v2 plugin (use Docker's official docker-ce + docker-compose-plugin repo on older distros)
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+newgrp docker
+
+# Start the full stack
+docker compose up -d --build
+docker compose ps
+```
+
+#### Windows (PowerShell)
+
+```powershell
+# Prerequisite: Docker Desktop with WSL 2 / virtualization enabled and running
+# (Install if needed: winget install Docker.DockerDesktop)
+docker compose up -d --build
+docker compose ps
+```
+
+> **Environment & Production Note**: `env.js` requires `JWT_SECRET` (minimum 16 characters; 32+ recommended). For HTTPS or non-localhost deployments, update `APP_URL`, `FRONTEND_URL`, `COOKIE_SECURE`, `TRUST_PROXY`, and `VITE_API_URL` in `docker-compose.yml` and pass a strong `JWT_SECRET` via your environment.
+
+### 3. Access the Running Application
+
+| Service | URL | Purpose |
+| :--- | :--- | :--- |
+| **Frontend UI** | `http://localhost:5173` | SnapEdge web app (shortener, dashboard, QR codes, analytics) |
+| **Backend API** | `http://localhost:3005` | REST API & short-link redirect server |
+| **Health Check** | `http://localhost:3005/health` | Service & MongoDB connectivity probe |
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+### 4. Local Development Mode (Hot Reload)
+
+Run the Express backend and Vite frontend on the host while keeping MongoDB and Redis in Docker. If you started the full Docker stack in Step 2, stop `backend` and `frontend` first (`docker compose stop backend frontend`) so ports `3005` and `5173` are free.
+
+#### macOS / Linux (`bash` / `zsh`)
+
+```bash
+docker compose up -d mongo redis
+
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+# Update backend/.env -> PORT=3005, APP_URL=http://localhost:3005, MONGO_URI=mongodb://localhost:27018/url_shortener
+# Update frontend/.env -> VITE_API_URL=http://localhost:3005
+
+# Terminal 1 — Backend (http://localhost:3005)
+cd backend && npm install && PORT=3005 APP_URL=http://localhost:3005 MONGO_URI=mongodb://localhost:27018/url_shortener npm run dev
+
+# Terminal 2 — Frontend (http://localhost:5173)
+cd frontend && npm install && VITE_API_URL=http://localhost:3005 npm run dev
+```
+
+#### Windows (`PowerShell`)
+
+```powershell
+docker compose up -d mongo redis
+
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
+# Update backend\.env -> PORT=3005, APP_URL=http://localhost:3005, MONGO_URI=mongodb://localhost:27018/url_shortener
+# Update frontend\.env -> VITE_API_URL=http://localhost:3005
+
+# Terminal 1 — Backend (http://localhost:3005)
+npm install --prefix backend
+if ($LASTEXITCODE -eq 0) {
+  $env:PORT='3005'; $env:APP_URL='http://localhost:3005'; $env:MONGO_URI='mongodb://localhost:27018/url_shortener'
+  npm run dev --prefix backend
+}
+
+# Terminal 2 — Frontend (http://localhost:5173)
+npm install --prefix frontend
+if ($LASTEXITCODE -eq 0) {
+  $env:VITE_API_URL='http://localhost:3005'
+  npm run dev --prefix frontend
+}
 ```
 
 ---
 
 ## REST API Reference
 
-| Method | Endpoint | Auth Middleware | Request Body / Params | Success Response | Error Codes |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Public | None | `200` `{ status, environment, mongo, timestamp }` | — |
-| `POST` | `/api/auth/register` | Public + RateLimit | `{ name, email, password }` | `201` `{ user }` + sets `accessToken` cookie | `400`, `409` |
-| `POST` | `/api/auth/login` | Public + RateLimit | `{ email, password }` | `200` `{ user }` + sets `accessToken` cookie | `401` |
-| `POST` | `/api/auth/logout` | Public | None | `200` `{ message: "Logged out" }` + clears cookie | — |
-| `GET` | `/api/auth/me` | `authMiddleware` | Cookie `accessToken` | `200` `{ user }` | `401` |
-| `POST` | `/api/create` | `attachUser` + RateLimit | `{ url, slug?, expiresAt? }` | `201` `{ shortUrl, data }` | `400`, `409`, `429` |
-| `GET` | `/:shortUrl` | Public | Path param `shortUrl` | `302` Redirect to `full_url` | `404` |
-| `GET` | `/api/user/urls` | `authMiddleware` | Cookie `accessToken` | `200` `{ message: "success", urls: [...] }` | `401` |
-| `PATCH` | `/api/urls/:id` | `authMiddleware` | `{ isActive?, expiresAt? }` | `200` `{ url }` | `401`, `403`, `404` |
-| `DELETE` | `/api/urls/:id` | `authMiddleware` | Path param `id` | `200` `{ message: "Deleted" }` | `401`, `403`, `404` |
-| `GET` | `/api/urls/:id/analytics` | `authMiddleware` | Path param `id` | `200` `{ totalClicks, dailyClicks, devices, referrers }` | `401`, `403`, `404` |
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Public | Returns service status, environment, MongoDB state, and timestamp |
+| `POST` | `/api/auth/register` | Public + RateLimit | Creates user, hashes password, sets `accessToken` `httpOnly` cookie |
+| `POST` | `/api/auth/login` | Public + RateLimit | Authenticates credentials (`401 "Invalid credentials"` on any failure) |
+| `POST` | `/api/auth/logout` | Public | Clears `accessToken` cookie |
+| `GET` | `/api/auth/me` | `authMiddleware` | Returns sanitized current user |
+| `POST` | `/api/create` | `attachUser` + RateLimit | Shortens URL (custom slug honored when authenticated) |
+| `GET` | `/:shortUrl` | Public | Resolves active link via Redis LFU / MongoDB, logs telemetry, `302` redirects |
+| `GET` | `/api/user/urls` | `authMiddleware` | Lists authenticated user's URLs sorted newest first |
+| `PATCH` | `/api/urls/:id` | `authMiddleware` | Updates `isActive` or `expiresAt` and invalidates Redis cache |
+| `DELETE` | `/api/urls/:id` | `authMiddleware` | Deletes link + analytics and invalidates Redis cache |
+| `GET` | `/api/urls/:id/analytics` | `authMiddleware` | Returns `totalClicks`, `dailyClicks`, `devices`, `browsers`, `operatingSystems`, `referrers` |
 
 ---
 
-## Local Development Setup
+## Testing & Performance Benchmarks
 
-1. Copy environment templates:
-   - `backend/.env.example` -> `backend/.env`
-   - `frontend/.env.example` -> `frontend/.env`
-2. Start MongoDB 7 and Redis 7 (`allkeys-lfu`):
-   ```bash
-   docker compose up -d
-   ```
-3. Install and run the backend:
-   ```bash
-   cd backend
-   npm install
-   npm run dev
-   ```
-4. Run tests and linting:
-   ```bash
-   cd backend
-   npm test
-   npm run lint
-   ```
+Ensure Docker MongoDB (`127.0.0.1:27018`) and Redis (`127.0.0.1:6379`) are running and `backend` dependencies are installed (`npm install --prefix backend`):
 
----
+#### macOS / Linux (`bash` / `zsh`)
 
-## Performance Benchmarks
+```bash
+cd backend
+npm run lint
+MONGO_URI=mongodb://localhost:27018/url_shortener_test npm run test:coverage
+NODE_ENV=production MONGO_URI=mongodb://localhost:27018/url_shortener_test REDIS_URL=redis://localhost:6379 JWT_SECRET=benchmark_secret_16chars npm run benchmark -- --connections 100 --duration 30
+```
+
+#### Windows (`PowerShell` — use a fresh terminal so dev `MONGO_URI` is not inherited)
+
+```powershell
+npm run lint --prefix backend
+$env:MONGO_URI='mongodb://localhost:27018/url_shortener_test'; npm run test:coverage --prefix backend
+$env:NODE_ENV='production'; $env:MONGO_URI='mongodb://localhost:27018/url_shortener_test'; $env:REDIS_URL='redis://localhost:6379'; $env:JWT_SECRET='benchmark_secret_16chars'; npm run benchmark --prefix backend -- --connections 100 --duration 30
+```
+
+Observed results (`8/8` test files, `69/69` tests passing, `91.28%` statement/line coverage; `autocannon` at `100` concurrent connections for `30s`):
 
 | Scenario (100 concurrent connections, 30s) | Requests/sec | Avg Latency (ms) | p97.5 Latency (ms) | p99 Latency (ms) | Errors |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | MongoDB-only redirect (cache disabled) | 267.63 | 385.77 | 618 | 664 | 0 |
 | Redis LFU cached redirect | 355.18 | 295.61 | 469 | 531 | 0 |
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+---
+
+<div align="center">
+  <p><strong>Built by Ranadeep Saha</strong></p>
+  <p><em>"Clean URLs, observable traffic, and container-first reliability."</em></p>
+  <p>
+    <strong>Email:</strong> <a href="mailto:ranadeep2021saha@gmail.com">ranadeep2021saha@gmail.com</a> &nbsp;|&nbsp;
+    <strong>LinkedIn:</strong> <a href="https://www.linkedin.com/in/ranadeep-saha-a03296404">linkedin.com/in/ranadeep-saha-a03296404</a>
+  </p>
+</div>
