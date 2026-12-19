@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "SnapEdge - a cyberpunk-styled URL shortener frontend",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

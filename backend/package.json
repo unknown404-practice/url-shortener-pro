@@ -4,6 +4,9 @@
   "description": "Production-ready MERN URL Shortener backend",
   "type": "module",
   "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "nodemon -q src/server.js",
     "start": "node src/server.js",
