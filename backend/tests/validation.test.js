@@ -7,7 +7,7 @@ import { disconnectRedis } from "../src/config/redis.config.js";
 import { ShortUrl } from "../src/models/shortUrl.model.js";
 import { User } from "../src/models/user.model.js";
 import { validate } from "../src/middleware/validate.js";
-import { validateTargetUrl } from "../src/utils/urlValidator.js";
+import { isSafeRedirectTarget, validateTargetUrl } from "../src/utils/urlValidator.js";
 
 beforeAll(async () => {
   await connectMongo();
@@ -92,6 +92,12 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
         "http://user@localhost:3000/loop",
         "https://trusted.com@evil.com/phish",
         "https://user:pass@example.com/creds",
+        "//evil.com",
+        "/\\evil.com",
+        "%2Fevil.com",
+        "https://example.com/path\r\nLocation: https://evil.com",
+        "https://example.com/\tpath",
+        "https://example.com/path\u0000",
         `https://example.com/${"a".repeat(2040)}`,
         { $ne: null },
         12345,
@@ -222,6 +228,38 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
         success: false,
         message: "Route not found",
       });
+    });
+  });
+
+  describe("Open Redirect Defense-in-Depth", () => {
+    it("isSafeRedirectTarget blocks protocol-relative, backslash, credential, control-char, and non-HTTP(S) URLs", () => {
+      expect(isSafeRedirectTarget("https://example.com/path")).toBe(true);
+      expect(isSafeRedirectTarget("http://example.com:8080/path")).toBe(true);
+      expect(isSafeRedirectTarget("//evil.com")).toBe(false);
+      expect(isSafeRedirectTarget("/\\evil.com")).toBe(false);
+      expect(isSafeRedirectTarget("javascript:alert(1)")).toBe(false);
+      expect(isSafeRedirectTarget("data:text/html,<script>alert(1)</script>")).toBe(false);
+      expect(isSafeRedirectTarget("https://user:pass@evil.com")).toBe(false);
+      expect(isSafeRedirectTarget("https://example.com\r\n")).toBe(false);
+      expect(isSafeRedirectTarget(" https://example.com")).toBe(false);
+      expect(isSafeRedirectTarget("http://localhost:3000/loop")).toBe(false);
+    });
+
+    it("returns 400 instead of 500 on malformed percent-encoded redirect paths", async () => {
+      const res = await request(app).get("/%c0%af");
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("refuses to redirect if stored MongoDB document has an unsafe full_url", async () => {
+      await ShortUrl.create({
+        full_url: "//evil.com/phish",
+        short_url: "badredir1",
+      });
+
+      const res = await request(app).get("/badredir1");
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
     });
   });
 });

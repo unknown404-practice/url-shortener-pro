@@ -1,8 +1,11 @@
-import { Link, useParams } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDispatch } from "react-redux";
 import { API_BASE_URL } from "../api/axiosInstance";
 import { getUrlAnalytics } from "../api/shortUrl.api";
 import ClickChart from "../components/ClickChart";
+import { logout } from "../store/slice/authSlice";
 
 function BreakdownCard({ title, items = [] }) {
   const total = items.reduce((sum, item) => sum + item.count, 0);
@@ -37,6 +40,9 @@ function BreakdownCard({ title, items = [] }) {
 
 export default function AnalyticsPage() {
   const { urlId } = useParams({ strict: false });
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   const { data, isLoading, isError, error } = useQuery({
@@ -44,7 +50,18 @@ export default function AnalyticsPage() {
     queryFn: () => getUrlAnalytics(urlId, timeZone),
     enabled: Boolean(urlId),
     refetchInterval: 10_000,
+    retry: (failureCount, err) => err?.status !== 401 && failureCount < 1,
   });
+
+  useEffect(() => {
+    if (isError && error?.status === 401) {
+      dispatch(logout());
+      queryClient.removeQueries({ queryKey: ["currentUser"] });
+      queryClient.removeQueries({ queryKey: ["userUrls"] });
+      queryClient.removeQueries({ queryKey: ["urlAnalytics"] });
+      navigate({ to: "/auth" });
+    }
+  }, [isError, error, dispatch, queryClient, navigate]);
 
   return (
     <>

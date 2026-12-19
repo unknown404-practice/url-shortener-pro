@@ -16,7 +16,11 @@ import {
 } from "../dao/shortUrl.dao.js";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../utils/appError.js";
 import { generateNanoId } from "../utils/generateNanoId.js";
-import { validateCustomSlug, validateTargetUrl } from "../utils/urlValidator.js";
+import {
+  isSafeRedirectTarget,
+  validateCustomSlug,
+  validateTargetUrl,
+} from "../utils/urlValidator.js";
 
 const MAX_NANOID_RETRIES = 3;
 
@@ -85,7 +89,11 @@ export async function resolveShortUrl(shortUrl, meta = {}) {
       throw new NotFoundError("Short URL not found");
     }
 
-    if (cached.isActive === true && /^[a-f\d]{24}$/i.test(String(cached.id))) {
+    if (
+      cached.isActive === true &&
+      /^[a-f\d]{24}$/i.test(String(cached.id)) &&
+      isSafeRedirectTarget(cached.full_url)
+    ) {
       const updated = await incrementClicksById(cached.id);
       if (updated) {
         logClickAsync(cached.id, meta);
@@ -99,7 +107,7 @@ export async function resolveShortUrl(shortUrl, meta = {}) {
 
   const urlDoc = await findActiveAndIncrementClicks(shortUrl);
 
-  if (!urlDoc) {
+  if (!urlDoc || !isSafeRedirectTarget(urlDoc.full_url)) {
     throw new NotFoundError("Short URL not found");
   }
 

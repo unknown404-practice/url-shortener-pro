@@ -50,8 +50,9 @@ export default function AuthPage() {
 
       dispatch(login(user));
       queryClient.setQueryData(["currentUser"], user);
+      queryClient.removeQueries({ queryKey: ["urlAnalytics"] });
       await queryClient.invalidateQueries({ queryKey: ["userUrls"] });
-      navigate({ to: "/" });
+      await navigate({ to: "/" });
     } catch (err) {
       setError(err.message || "Authentication failed.");
     } finally {

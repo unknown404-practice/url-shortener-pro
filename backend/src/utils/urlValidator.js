@@ -2,6 +2,9 @@ import { env } from "../config/env.js";
 import { BadRequestError } from "./appError.js";
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
+const STANDARD_WEB_PORTS = new Set(["80", "443"]);
 const LOOPBACK_HOSTS = new Set([
   "localhost",
   "0.0.0.0",
@@ -44,7 +47,11 @@ const appUrlParts = getNormalizedHostParts(new URL(env.APP_URL));
 
 function isSelfRedirect(parsedUrl) {
   const target = getNormalizedHostParts(parsedUrl);
-  if (target.port !== appUrlParts.port) {
+  const samePort = target.port === appUrlParts.port;
+  const bothStandardPorts =
+    STANDARD_WEB_PORTS.has(target.port) && STANDARD_WEB_PORTS.has(appUrlParts.port);
+
+  if (!samePort && !bothStandardPorts) {
     return false;
   }
   if (target.hostname === appUrlParts.hostname) {
@@ -54,8 +61,35 @@ function isSelfRedirect(parsedUrl) {
 }
 
 /**
+ * Defense-in-depth check for redirect targets retrieved from cache or database.
+ * Ensures only valid http/https URLs without credentials, control characters, or self-loops are redirected.
+ */
+export function isSafeRedirectTarget(rawUrl) {
+  if (
+    typeof rawUrl !== "string" ||
+    !rawUrl ||
+    rawUrl !== rawUrl.trim() ||
+    CONTROL_CHAR_REGEX.test(rawUrl)
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) {
+      return false;
+    }
+    if (parsed.username || parsed.password) {
+      return false;
+    }
+    return !isSelfRedirect(parsed);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Validates and normalizes user-supplied target URLs.
- * Blocks non-HTTP(S) schemes, embedded credentials, and self-referential redirect loops.
+ * Blocks non-HTTP(S) schemes, control characters, embedded credentials, and self-referential redirect loops.
  */
 export function validateTargetUrl(rawUrl) {
   if (typeof rawUrl !== "string" || !rawUrl.trim()) {
@@ -63,6 +97,9 @@ export function validateTargetUrl(rawUrl) {
   }
 
   const trimmed = rawUrl.trim();
+  if (CONTROL_CHAR_REGEX.test(trimmed)) {
+    throw new BadRequestError("URL contains invalid control characters");
+  }
   if (trimmed.length > 2048) {
     throw new BadRequestError("URL exceeds maximum length of 2048 characters");
   }

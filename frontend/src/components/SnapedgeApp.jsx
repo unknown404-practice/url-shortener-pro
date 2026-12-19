@@ -140,7 +140,14 @@ function loadSessionLinks() {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .filter((item) => item && typeof item.code === "string" && typeof item.longUrl === "string")
+      .filter(
+        (item) =>
+          item &&
+          typeof item.code === "string" &&
+          /^[a-zA-Z0-9_-]{3,32}$/.test(item.code) &&
+          typeof item.longUrl === "string" &&
+          /^https?:\/\//i.test(item.longUrl)
+      )
       .map((item) => ({
         ...item,
         clicks: typeof item.clicks === "number" && Number.isFinite(item.clicks) ? item.clicks : 0,
@@ -182,7 +189,6 @@ export default function SnapedgeApp() {
     return () => {
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
-      setToasts([]);
     };
   }, []);
 
@@ -208,6 +214,7 @@ export default function SnapedgeApp() {
       dispatch(logout());
       queryClient.removeQueries({ queryKey: ["currentUser"] });
       queryClient.removeQueries({ queryKey: ["userUrls"] });
+      queryClient.removeQueries({ queryKey: ["urlAnalytics"] });
     }
   }, [isAuthenticated, userUrlsError, userUrlsErrorObj, dispatch, queryClient]);
 
@@ -308,13 +315,17 @@ export default function SnapedgeApp() {
         slug: trimmedSlug || undefined,
       });
 
+      if (!data?.data?.short_url) {
+        throw new Error("Unexpected response from server.");
+      }
+
       const created = normalizeBackendLink({
         ...data.data,
         isSessionOnly: !isAuthenticated,
       });
 
       setResult(created);
-      pushToast("success", "Link forged", `${data.shortUrl} is live.`);
+      pushToast("success", "Link forged", `${data.shortUrl || shortUrlOf(created.code)} is live.`);
       setUrl("");
       setSlug("");
 
@@ -404,11 +415,14 @@ export default function SnapedgeApp() {
     dispatch(logout());
     queryClient.removeQueries({ queryKey: ["currentUser"] });
     queryClient.removeQueries({ queryKey: ["userUrls"] });
+    queryClient.removeQueries({ queryKey: ["urlAnalytics"] });
     pushToast("info", "Session closed", "Signed out of SnapEdge.");
     if (window.location.pathname === "/dashboard") {
       navigate({ to: "/" });
     }
   }
+
+  const closeQrModal = useCallback(() => setQrTarget(null), []);
 
   const shortUrlOf = (code) => `${API_BASE_URL}/${code}`;
   const displayOrigin = API_BASE_URL.replace(/^https?:\/\//, "");
@@ -632,7 +646,7 @@ export default function SnapedgeApp() {
                         className="cyber-btn cyber-btn--sm cyber-btn--ghost"
                         href={shortUrlOf(result.code)}
                         target="_blank"
-                        rel="noopener"
+                        rel="noopener noreferrer"
                         onClick={() => handleRedirectClick(result.code)}
                       >
                         <IconExternal size={16} /> Test redirect
@@ -810,7 +824,7 @@ export default function SnapedgeApp() {
                               aria-label={`Open /${l.code} in a new tab`}
                               href={shortUrlOf(l.code)}
                               target="_blank"
-                              rel="noopener"
+                              rel="noopener noreferrer"
                               onClick={() => handleRedirectClick(l.code)}
                             >
                               <IconExternal size={16} />
@@ -928,7 +942,7 @@ export default function SnapedgeApp() {
         <QrCodeModal
           code={qrTarget}
           shortUrl={shortUrlOf(qrTarget)}
-          onClose={() => setQrTarget(null)}
+          onClose={closeQrModal}
         />
       )}
 
