@@ -75,7 +75,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
 
 ## Phase 4: QA, Benchmarking, CI/CD & Launch (Days 12–15)
 
-- [ ] **Day 12 (Dec 22) — Test Coverage, E2E Regression & Load Script**
+- [x] **Day 12 (Dec 22) — Test Coverage, E2E Regression & Load Script**
   - Deliverables: Expanded Vitest + Supertest suite (>=80% coverage), full `/browser` E2E regression, `backend/tests/load/benchmark.js` (`autocannon`)
   - Verification Gate: All automated tests pass; zero console/network errors in `/browser`
   - Commit: `test(day-12): expand backend test coverage, E2E regression, and autocannon load script`
