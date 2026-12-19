@@ -13,6 +13,8 @@
     <img src="https://img.shields.io/badge/MongoDB-7-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB 7" />
     <img src="https://img.shields.io/badge/Redis-7_LFU-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis 7 LFU" />
     <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
+    <img src="https://img.shields.io/badge/Backend-Render-46E3B7?style=flat-square&logo=render&logoColor=black" alt="Render" />
+    <img src="https://img.shields.io/badge/Frontend-Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -32,10 +34,11 @@
 
 - **Layered Backend**: `Routes -> Middleware -> Controllers (wrapAsync) -> Services -> DAO -> Models` with typed `AppError` handling (`11000 -> 409 Conflict`, `URIError -> 400`).
 - **Redis `allkeys-lfu` Cache-Aside**: Caches active redirect targets in Redis with TTL clamped to `expiresAt` and fail-open fallback to MongoDB when Redis is unreachable.
-- **Sliding-Window Rate Limiting**: Redis `ZSET` rate limiters on `POST /api/create` (`30` req/min) and `/api/auth/*` (`20` req/15min), returning `429` with `Retry-After` and `X-RateLimit-*` headers.
-- **Security Controls**: Stateless JWT (`HS256`) in `httpOnly` cookies, explicit CORS allowlist, `Origin`/`Referer`/`Sec-Fetch-Site` CSRF guard, dummy-hash login timing equalization, `http:`/`https:` protocol enforcement, and loopback/self-redirect blocking on both creation and redirect.
+- **Sliding-Window Rate Limiting**: Redis `ZSET` rate limiters on `POST /api/create` (`30` req/min) and `POST /api/auth/register` / `POST /api/auth/login` (`20` req/15min), returning `429` with `Retry-After` and `X-RateLimit-*` headers.
+- **Security Controls**: Stateless JWT (`HS256`) in `httpOnly` cookies, explicit CORS allowlist, `Origin`/`Referer`/`Sec-Fetch-Site` CSRF guard, dummy-hash login timing equalization, `http:`/`https:` protocol enforcement, and self-redirect loop blocking (including loopback host aliases when `APP_URL` is local) on both creation and redirect.
 - **Click Telemetry & Lifecycle Controls**: Recharts daily click trends (polled every `10s`), Device/Browser/OS/Referrer breakdowns, link pause/resume (`PATCH`), deletion (`DELETE` + Redis invalidation), and PNG/SVG QR code downloads.
 - **Container Isolation**: Non-root Node 20 backend, unprivileged Nginx (`nginxinc/nginx-unprivileged:1.27-alpine` on port `8080`), `cap_drop: [ALL]`, `no-new-privileges:true`, read-only root filesystems, and `127.0.0.1`-bound database ports.
+- **Split Cloud Deployment**: Preconfigured [`render.yaml`](render.yaml) Blueprint (auto-wired `RENDER_EXTERNAL_URL` + TLS `COOKIE_SECURE=true`) and [`frontend/vercel.json`](frontend/vercel.json) (Vite SPA rewrites + security headers), with comma-separated `FRONTEND_URL` allowlisting.
 
 ---
 
@@ -45,9 +48,10 @@
 | :--- | :--- |
 | **Frontend** | React, Vite, TanStack Router, TanStack Query, Redux Toolkit, Axios, Recharts, `qrcode` |
 | **Backend** | Node.js 20, Express, Mongoose, `ioredis`, Zod, `jsonwebtoken`, `bcryptjs`, `nanoid` |
-| **Data & Cache** | MongoDB 7 (B-Tree unique index on `short_url`, TTL index on `expiresAt`), Redis 7 (`allkeys-lfu`, `256mb`) |
+| **Data & Cache** | MongoDB 7 / Atlas (B-Tree unique index on `short_url`, TTL index on `expiresAt`), Redis 7 / Upstash (`allkeys-lfu`; `256mb` in local Docker) |
 | **Testing & QA** | Vitest, Supertest, `@vitest/coverage-v8`, `autocannon`, ESLint |
 | **Containers & CI** | Docker, Docker Compose, Nginx Unprivileged, GitHub Actions (`.github/workflows/ci.yml`) |
+| **Cloud Hosting** | Render (`render.yaml` Node Web Service) & Vercel (`frontend/vercel.json` Vite SPA) |
 
 ---
 
@@ -55,22 +59,25 @@
 
 ```mermaid
 flowchart TD
-    User["Client Browser / Mobile / Tablet"] -->|HTTP :5173| Nginx["Frontend Container<br/>Nginx Unprivileged (:8080)"]
-    User -->|API & Redirects :3005| Express["Backend Container<br/>Express API (:3000)"]
+    User["Client"] -->|HTTPS or Local :5173| Frontend["Frontend<br/>Vercel SPA or Nginx (:8080)"]
+    User -->|API & Redirects<br/>HTTPS or Local :3005| Express["Backend API<br/>Render Node 20 or Express (:3000)"]
 
-    Express --> Headers
+    Express --> Global
 
     subgraph SecurityLayer["Security & Middleware Layer"]
-        Headers["Security Headers + CORS + CSRF Guard"] --> RateLimit["Redis Sliding-Window Rate Limiter"]
-        RateLimit --> Auth["JWT httpOnly Cookie Auth / attachUser"]
-        Auth --> Zod["Zod Request & URL Sanitizer"]
+        Global["Security Headers + Multi-Origin CORS + CSRF Guard"] --> RateLimit["Redis Rate Limiter<br/>POST /api/create, /register, /login"]
+        Global --> Auth["JWT Auth / attachUser<br/>Protected & User Routes"]
+        Global --> Redirect["GET /:shortUrl<br/>Public Redirect"]
+        RateLimit --> Zod["Zod Request & URL Sanitizer"]
+        Auth --> Zod
     end
 
     Zod --> Service
+    Redirect --> Service
 
     subgraph DataLayer["Service & Data Layer"]
-        Service["ShortUrl / Auth / Analytics Services"] -->|Cache HIT / Set / Invalidate| Redis[("Redis 7<br/>allkeys-lfu :6379")]
-        Service -->|Cache MISS / Writes / Telemetry| Mongo[("MongoDB 7<br/>:27017")]
+        Service["ShortUrl / Auth / Analytics Services"] -->|Cache HIT / Set / Invalidate| Redis[("Redis 7 / Upstash<br/>allkeys-lfu")]
+        Service -->|Cache MISS / Writes / Telemetry| Mongo[("MongoDB 7 / Atlas<br/>Primary Store")]
     end
 ```
 
@@ -82,8 +89,8 @@ flowchart TD
 url-shortener-pro/
 ├── LICENSE
 ├── README.md
-├── docker-compose.yml
-├── render.yaml
+├── docker-compose.yml         # Local full-stack containers (MongoDB 7 + Redis 7 + Backend + Frontend)
+├── render.yaml                # Render Blueprint for backend web service
 ├── .gitignore
 ├── .github/
 │   └── workflows/
@@ -103,6 +110,7 @@ url-shortener-pro/
 │   ├── .dockerignore
 │   ├── .env.example
 │   ├── eslint.config.js
+│   ├── package-lock.json
 │   ├── package.json
 │   ├── vitest.config.js
 │   ├── src/
@@ -133,8 +141,9 @@ url-shortener-pro/
     ├── .dockerignore
     ├── .env.example
     ├── index.html
-    ├── nginx.conf
-    ├── vercel.json
+    ├── nginx.conf             # Unprivileged Nginx config (port 8080, SPA try_files, headers)
+    ├── vercel.json            # Vercel Vite SPA rewrites & security headers
+    ├── package-lock.json
     ├── package.json
     ├── vite.config.js
     ├── public/
@@ -211,7 +220,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-> **Environment & Production Note**: `env.js` requires `JWT_SECRET` (minimum 16 characters; 32+ recommended). For HTTPS or non-localhost deployments, update `APP_URL`, `FRONTEND_URL`, `COOKIE_SECURE`, `TRUST_PROXY`, and `VITE_API_URL` in `docker-compose.yml` and pass a strong `JWT_SECRET` via your environment.
+> **Environment & Production Note**: `backend/src/config/env.js` requires `JWT_SECRET` (minimum 16 characters; 32+ recommended). For HTTPS or non-localhost deployments, update `APP_URL`, `FRONTEND_URL`, `COOKIE_SECURE`, `TRUST_PROXY`, and `VITE_API_URL` in `docker-compose.yml` (rebuild the frontend image with `docker compose up -d --build frontend` after changing `VITE_API_URL`, since it is baked in at build time) and pass a strong `JWT_SECRET` via your environment.
 
 ### 3. Access the Running Application
 
@@ -280,36 +289,25 @@ if ($LASTEXITCODE -eq 0) {
 SnapEdge is preconfigured for split cloud deployment via [`render.yaml`](render.yaml) (Backend on Render) and [`frontend/vercel.json`](frontend/vercel.json) (Frontend on Vercel).
 
 ### 1. Provision Databases
+
 1. **MongoDB Atlas**: Create a free M0 cluster, add a database user, allow network access (`0.0.0.0/0` for Render), and copy the `mongodb+srv://...` connection string.
 2. **Upstash Redis** (or Render Key Value): Create a Redis database and copy the `rediss://...` (or `redis://...`) URL.
 
 ### 2. Deploy Backend on Render
+
 1. Push your repository to GitHub.
-2. In Render, create a **New Web Service** (or **New Blueprint** using `render.yaml`).
-3. If configuring manually:
-   - **Root Directory**: `backend`
-   - **Runtime**: `Node`
-   - **Build Command**: `npm ci`
-   - **Start Command**: `npm start`
-   - **Health Check Path**: `/health`
-4. Set environment variables:
-   - `NODE_ENV=production`
-   - `MONGO_URI=<your MongoDB Atlas URI>`
-   - `REDIS_URL=<your Upstash/Render Redis URI>`
-   - `JWT_SECRET=<32+ random characters>`
-   - `JWT_EXPIRES_IN=7d`
-   - `COOKIE_SECURE=true`
-   - `TRUST_PROXY=1`
-   - `APP_URL=https://<your-render-service>.onrender.com` *(optional on Render — automatically uses `RENDER_EXTERNAL_URL` unless using a custom domain)*
-   - `FRONTEND_URL=https://<your-vercel-app>.vercel.app` *(update after deploying Vercel; supports comma-separated origins)*
+2. In Render, choose **New Blueprint** and select your repository (`render.yaml` preconfigures `rootDir: backend`, `npm ci`, `npm start`, `/health`, `NODE_ENV=production`, `JWT_EXPIRES_IN=7d`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, and auto-generates `JWT_SECRET`).
+   - When prompted for the three `sync: false` variables, enter `MONGO_URI` and `REDIS_URL`, and leave `FRONTEND_URL` blank temporarily (do not enter a non-URL placeholder; `backend/src/config/env.js` falls back cleanly until you set the Vercel URL in Step 3). `APP_URL` automatically uses `RENDER_EXTERNAL_URL`.
+3. If configuring a **Manual Web Service** instead of a Blueprint, use `rootDir: backend`, `npm ci`, `npm start`, `/health`, and set `NODE_ENV=production`, `MONGO_URI`, `REDIS_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN=7d`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, and `FRONTEND_URL`.
 
 ### 3. Deploy Frontend on Vercel
+
 1. In Vercel, import the same GitHub repository.
 2. Set **Root Directory** to `frontend` (Framework Preset: **Vite**).
 3. Add the environment variable:
    - `VITE_API_URL=https://<your-render-service>.onrender.com`
 4. Deploy. `frontend/vercel.json` handles SPA route rewrites (`/auth`, `/dashboard`, `/analytics/:urlId`) and security headers.
-5. Copy your Vercel production URL (e.g., `https://snapedge.vercel.app`), set `FRONTEND_URL` on Render to that exact origin (no trailing slash), and redeploy the Render service so CORS and `httpOnly` cross-site cookies (`SameSite=None; Secure`) work.
+5. Copy your Vercel production URL (e.g., `https://snapedge.vercel.app`), set `FRONTEND_URL` on Render to that exact origin (no trailing slash; comma-separated for multiple origins), and redeploy the Render service so CORS and `httpOnly` cross-site cookies (`SameSite=None; Secure`) work.
 
 ---
 
@@ -335,7 +333,7 @@ SnapEdge is preconfigured for split cloud deployment via [`render.yaml`](render.
 
 Ensure Docker MongoDB (`127.0.0.1:27018`) and Redis (`127.0.0.1:6379`) are running and `backend` dependencies are installed (`npm install --prefix backend`):
 
-#### macOS / Linux (`bash` / `zsh`)
+### macOS / Linux (`bash` / `zsh`)
 
 ```bash
 cd backend
@@ -344,7 +342,7 @@ MONGO_URI=mongodb://localhost:27018/url_shortener_test npm run test:coverage
 NODE_ENV=production MONGO_URI=mongodb://localhost:27018/url_shortener_test REDIS_URL=redis://localhost:6379 JWT_SECRET=benchmark_secret_16chars npm run benchmark -- --connections 100 --duration 30
 ```
 
-#### Windows (`PowerShell` — use a fresh terminal so dev `MONGO_URI` is not inherited)
+### Windows (`PowerShell` — use a fresh terminal so dev `MONGO_URI` is not inherited)
 
 ```powershell
 npm run lint --prefix backend
@@ -352,12 +350,12 @@ $env:MONGO_URI='mongodb://localhost:27018/url_shortener_test'; npm run test:cove
 $env:NODE_ENV='production'; $env:MONGO_URI='mongodb://localhost:27018/url_shortener_test'; $env:REDIS_URL='redis://localhost:6379'; $env:JWT_SECRET='benchmark_secret_16chars'; npm run benchmark --prefix backend -- --connections 100 --duration 30
 ```
 
-Observed results (`8/8` test files, `69/69` tests passing, `91.28%` statement/line coverage; `autocannon` at `100` concurrent connections for `30s`):
+Sample local Docker run (`8/8` test files, `69/69` tests passing, `91.28%` statement/line coverage; `autocannon` single-slug `302` redirect at `100` concurrent connections for `30s`, with both phases recording MongoDB click counters and `ClickEvent` telemetry; Phase 1 disconnects Redis via `disconnectRedis()` to exercise fail-open fallback):
 
 | Scenario (100 concurrent connections, 30s) | Requests/sec | Avg Latency (ms) | p97.5 Latency (ms) | p99 Latency (ms) | Errors |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| MongoDB-only redirect (cache disabled) | 267.63 | 385.77 | 618 | 664 | 0 |
-| Redis LFU cached redirect | 355.18 | 295.61 | 469 | 531 | 0 |
+| MongoDB fallback redirect (Redis disconnected) | 268 | 385.77 | 618 | 664 | 0 |
+| Redis LFU cached redirect | 355 | 295.61 | 469 | 531 | 0 |
 
 ---
 
