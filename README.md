@@ -176,7 +176,7 @@ url-shortener-pro/
 
 ## Performance Benchmarks
 
-| Scenario (100 concurrent connections, 30s) | Requests/sec | Avg Latency (ms) | p95 Latency (ms) | p99 Latency (ms) |
-| :--- | :--- | :--- | :--- | :--- |
-| MongoDB-only redirect (cache disabled) | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| Redis LFU cached redirect | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
+| Scenario (100 concurrent connections, 30s) | Requests/sec | Avg Latency (ms) | p97.5 Latency (ms) | p99 Latency (ms) | Errors |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| MongoDB-only redirect (cache disabled) | 267.63 | 385.77 | 618 | 664 | 0 |
+| Redis LFU cached redirect | 355.18 | 295.61 | 469 | 531 | 0 |

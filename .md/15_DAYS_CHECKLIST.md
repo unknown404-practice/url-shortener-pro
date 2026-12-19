@@ -80,7 +80,7 @@ Each day is checked off only after its **Verification Gate** passes and its comm
   - Verification Gate: All automated tests pass; zero console/network errors in `/browser`
   - Commit: `test(day-12): expand backend test coverage, E2E regression, and autocannon load script`
 
-- [ ] **Day 13 (Dec 23) — Benchmarks & Final Security Audit**
+- [x] **Day 13 (Dec 23) — Benchmarks & Final Security Audit**
   - Deliverables: `autocannon` benchmarks comparing MongoDB-only vs Redis LFU cached (`100` concurrent connections, `30s`), final `/security-audit`
   - Verification Gate: Real req/sec, avg, p95, p99 numbers recorded in `README.md`; zero open security issues
   - Commit: `perf(day-13): capture MongoDB vs Redis LFU autocannon benchmarks and security audit`
