@@ -1,9 +1,37 @@
-import { createElement } from "react";
+import { createElement, lazy, Suspense } from "react";
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
 import SnapedgeApp from "../components/SnapedgeApp";
-import AnalyticsPage from "../pages/AnalyticsPage";
-import AuthPage from "../pages/AuthPage";
+import ChunkErrorBoundary from "../components/ChunkErrorBoundary";
 import { checkAuth, redirectIfAuthenticated, syncAuth } from "../utils/authHelper";
+
+const AnalyticsPage = lazy(() => import("../pages/AnalyticsPage"));
+const AuthPage = lazy(() => import("../pages/AuthPage"));
+
+function PageLoader() {
+  return createElement(
+    "main",
+    { className: "se-container cyber-p-lg cyber-pt-xl cyber-pb-xl" },
+    createElement(
+      "div",
+      { className: "cyber-card cyber-card--glow", style: { maxWidth: "36rem", marginInline: "auto" } },
+      createElement(
+        "div",
+        { className: "cyber-card__body cyber-text-center" },
+        createElement("p", { className: "cyber-text-secondary", style: { margin: 0 } }, "Initializing module…")
+      )
+    )
+  );
+}
+
+function withSuspense(LazyComponent) {
+  return function SuspendedRoute() {
+    return createElement(
+      ChunkErrorBoundary,
+      null,
+      createElement(Suspense, { fallback: createElement(PageLoader) }, createElement(LazyComponent))
+    );
+  };
+}
 
 function NotFoundView() {
   return createElement(
@@ -56,7 +84,7 @@ const authRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/auth",
   beforeLoad: redirectIfAuthenticated,
-  component: AuthPage,
+  component: withSuspense(AuthPage),
 });
 
 const dashboardRoute = createRoute({
@@ -70,7 +98,7 @@ const analyticsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/analytics/$urlId",
   beforeLoad: checkAuth,
-  component: AnalyticsPage,
+  component: withSuspense(AnalyticsPage),
 });
 
 export const routeTree = rootRoute.addChildren([

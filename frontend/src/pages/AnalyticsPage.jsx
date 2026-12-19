@@ -87,7 +87,7 @@ export default function AnalyticsPage() {
                   </p>
                 </div>
               </div>
-            ) : isError ? (
+            ) : isError || !data?.url ? (
               <div className="cyber-alert cyber-alert--error" role="alert">
                 <div className="cyber-alert__body">
                   <span className="cyber-alert__title">Could not load analytics</span>

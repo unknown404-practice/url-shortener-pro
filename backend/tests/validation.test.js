@@ -214,6 +214,46 @@ describe("Day 5: Zod Validation, URL Sanitization & Security Audit", () => {
       expect(blockedRes.headers["access-control-allow-origin"]).toBeUndefined();
     });
 
+    it("blocks state-changing requests from untrusted Origin or Referer with 403 (CSRF protection)", async () => {
+      const badOriginRes = await request(app)
+        .post("/api/create")
+        .set("Origin", "https://evil.example.com")
+        .send({ url: "https://example.com/csrf-test" });
+
+      expect(badOriginRes.status).toBe(403);
+      expect(badOriginRes.body).toEqual({
+        success: false,
+        message: "Cross-origin request blocked",
+      });
+
+      const badRefererRes = await request(app)
+        .post("/api/auth/logout")
+        .set("Referer", "https://evil.example.com/attack.html");
+
+      expect(badRefererRes.status).toBe(403);
+      expect(badRefererRes.body.message).toBe("Cross-origin request blocked");
+
+      const malformedRefererRes = await request(app)
+        .post("/api/auth/logout")
+        .set("Referer", "not-a-valid-url");
+
+      expect(malformedRefererRes.status).toBe(403);
+
+      const secFetchCrossSiteRes = await request(app)
+        .post("/api/auth/logout")
+        .set("Sec-Fetch-Site", "cross-site");
+
+      expect(secFetchCrossSiteRes.status).toBe(403);
+      expect(secFetchCrossSiteRes.body.message).toBe("Cross-origin request blocked");
+
+      const allowedOriginRes = await request(app)
+        .post("/api/create")
+        .set("Origin", "http://localhost:5173")
+        .send({ url: "https://example.com/allowed-origin" });
+
+      expect(allowedOriginRes.status).toBe(201);
+    });
+
     it("returns 404 JSON on /api root and /api/create GET without hitting /:shortUrl", async () => {
       const apiRootRes = await request(app).get("/api");
       expect(apiRootRes.status).toBe(404);

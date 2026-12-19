@@ -7,12 +7,48 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/auth.route.js";
 import shortUrlRoutes from "./routes/shortUrl.route.js";
 import userRoutes from "./routes/user.route.js";
-import { NotFoundError } from "./utils/appError.js";
+import { ForbiddenError, NotFoundError } from "./utils/appError.js";
+
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const ALLOWED_ORIGINS = new Set([env.FRONTEND_URL, env.APP_URL]);
+
+function verifyOrigin(req, _res, next) {
+  if (!STATE_CHANGING_METHODS.has(req.method)) {
+    return next();
+  }
+
+  const origin = req.get("origin");
+  if (origin) {
+    if (!ALLOWED_ORIGINS.has(origin)) {
+      return next(new ForbiddenError("Cross-origin request blocked"));
+    }
+    return next();
+  }
+
+  const referer = req.get("referer");
+  if (referer) {
+    try {
+      const refererOrigin = new URL(referer).origin;
+      if (!ALLOWED_ORIGINS.has(refererOrigin)) {
+        return next(new ForbiddenError("Cross-origin request blocked"));
+      }
+      return next();
+    } catch {
+      return next(new ForbiddenError("Cross-origin request blocked"));
+    }
+  }
+
+  if (req.get("sec-fetch-site") === "cross-site") {
+    return next(new ForbiddenError("Cross-origin request blocked"));
+  }
+
+  return next();
+}
 
 export function createApp() {
   const app = express();
 
-  app.set("trust proxy", 1);
+  app.set("trust proxy", env.TRUST_PROXY);
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -31,6 +67,7 @@ export function createApp() {
   app.use(express.json({ limit: "16kb" }));
   app.use(express.urlencoded({ extended: true, limit: "16kb" }));
   app.use(cookieParser());
+  app.use(verifyOrigin);
 
   app.get("/", (_req, res) => {
     const dbReady = mongoose.connection.readyState === 1;

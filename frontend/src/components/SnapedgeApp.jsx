@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDispatch, useSelector } from "react-redux";
 import { API_BASE_URL } from "../api/axiosInstance";
 import { createShortUrl, deleteShortUrl, updateShortUrl } from "../api/shortUrl.api";
 import { getAllUserUrls, logoutUser } from "../api/user.api";
-import QrCodeModal from "./QrCodeModal";
 import { logout } from "../store/slice/authSlice";
+import ChunkErrorBoundary from "./ChunkErrorBoundary";
 import {
   IconActivity,
   IconBolt,
@@ -24,6 +24,8 @@ import {
   IconTrash,
   IconX,
 } from "./Icons";
+
+const QrCodeModal = lazy(() => import("./QrCodeModal"));
 
 const SESSION_LINKS_KEY = "snapedge_session_links";
 const TOAST_KIND_CLASS = {
@@ -939,11 +941,15 @@ export default function SnapedgeApp() {
 
       {/* ============ QR MODAL ============ */}
       {qrTarget && (
-        <QrCodeModal
-          code={qrTarget}
-          shortUrl={shortUrlOf(qrTarget)}
-          onClose={closeQrModal}
-        />
+        <ChunkErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <QrCodeModal
+              code={qrTarget}
+              shortUrl={shortUrlOf(qrTarget)}
+              onClose={closeQrModal}
+            />
+          </Suspense>
+        </ChunkErrorBoundary>
       )}
 
       {/* ============ TOASTS ============ */}

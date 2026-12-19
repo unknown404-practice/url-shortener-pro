@@ -53,6 +53,7 @@ services:
       APP_URL: http://localhost:3005
       FRONTEND_URL: http://localhost:5173
       COOKIE_SECURE: "false"
+      TRUST_PROXY: "0"
     ports:
       - "3005:3000"
     cap_drop:
