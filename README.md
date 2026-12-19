@@ -18,10 +18,30 @@
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
   </p>
 
-  <p>
-    <strong>Live App (Vercel):</strong> <a href="https://snapedge-rho.vercel.app">https://snapedge-rho.vercel.app</a> &nbsp;|&nbsp;
-    <strong>Backend API (Render):</strong> <a href="https://snapedge-backend.onrender.com/health">https://snapedge-backend.onrender.com</a>
-  </p>
+  <table>
+    <thead>
+      <tr>
+        <th align="left">Service</th>
+        <th align="left">Platform</th>
+        <th align="left">Live Endpoint</th>
+        <th align="left">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Frontend Web App</strong></td>
+        <td>Vercel (Vite SPA)</td>
+        <td><a href="https://snapedge-rho.vercel.app">https://snapedge-rho.vercel.app</a></td>
+        <td><img src="https://img.shields.io/badge/Live-Online-22c55e?style=flat-square" alt="Live" /></td>
+      </tr>
+      <tr>
+        <td><strong>Backend API &amp; Redirects</strong></td>
+        <td>Render (Node.js 20)</td>
+        <td><a href="https://snapedge-backend.onrender.com/health">https://snapedge-backend.onrender.com</a></td>
+        <td><img src="https://img.shields.io/badge/Health-OK-22c55e?style=flat-square" alt="Healthy" /></td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
 ---
