@@ -17,6 +17,11 @@
     <img src="https://img.shields.io/badge/Frontend-Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
   </p>
+
+  <p>
+    <strong>Live App (Vercel):</strong> <a href="https://snapedge-rho.vercel.app">https://snapedge-rho.vercel.app</a> &nbsp;|&nbsp;
+    <strong>Backend API (Render):</strong> <a href="https://snapedge-backend.onrender.com/health">https://snapedge-backend.onrender.com</a>
+  </p>
 </div>
 
 ---
@@ -285,6 +290,9 @@ if ($LASTEXITCODE -eq 0) {
 ---
 
 ## Cloud Deployment (Render + Vercel)
+
+- **Live Frontend (Vercel)**: `https://snapedge-rho.vercel.app`
+- **Live Backend API (Render)**: `https://snapedge-backend.onrender.com` ([`/health`](https://snapedge-backend.onrender.com/health))
 
 SnapEdge is preconfigured for split cloud deployment via [`render.yaml`](render.yaml) (Backend on Render) and [`frontend/vercel.json`](frontend/vercel.json) (Frontend on Vercel).
 
